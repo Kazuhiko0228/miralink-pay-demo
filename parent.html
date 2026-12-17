@@ -11,7 +11,7 @@
    園で「送る」と保護者の画面に届き、保護者がカードを登録すると園の画面に出る。お金は動かない。 */
 (function(){
   var API='https://cocoas-api-production.up.railway.app';
-  var KEY='mpay_demo_v3';
+  var KEY='mpay_demo_v4';
   try{sessionStorage.removeItem('mpay_api');}catch(e){}
   var who=window.MPAY_DEMO_WHO; /* 'school' か 'parent' */
   /* 玄関の端末：カメラの代わりに押せるボタン（ご家庭ごと） */
@@ -38,9 +38,12 @@
     [4,7,12,15,20].forEach(function(day,i){var d=pm+'-'+pad(day),rows={};
       contacts.forEach(function(c){var lv='17:30',L=late[c.id];if(L&&L[i])lv=L[i];rows[c.id]={att:'●',come:'08:20',leave:lv,leaveSrc:'QR'};});
       sheet[d]={rows:rows};});
-    var settings={shukin:{dueDay:27,items:[
-      {id:'a',name:'保育料',price:32000,every:'month'},{id:'b',name:'給食費',price:4500,every:'month'},
-      {id:'c',name:'教材費',price:800,every:'month'},{id:'d',name:'クリスマス会',price:1500,every:'once',month:cur}],
+    /* 子どもごとの割り当て（kids）：給食費は高橋はるとくん（お弁当）にかけない・英語教室は申し込んだ子だけ・クリスマス会はきりん組だけ */
+    var settings={bankName:'みらい銀行',bankBranch:'ひまわり支店',bankType:'普通',bankNo:'1234567',bankHolder:'シャ)ヒマワリホイクエン',
+      shukin:{dueDay:27,bankShow:true,items:[
+      {id:'a',name:'保育料',price:32000,every:'month'},{id:'b',name:'給食費',price:4500,every:'month',kids:['1','2','3','4','6']},
+      {id:'c',name:'教材費',price:800,every:'month'},{id:'e',name:'英語教室',price:2000,every:'month',kids:['3','6']},
+      {id:'d',name:'クリスマス会',price:1500,every:'once',month:cur,kids:['5','6']}],
       encho:{on:true,from:'18:00',step:30,price:200,cap:3000},
       /* 前に確かめた振込名義（入金の確認で、SI に聞かずに当てる） */
       payers:{'スズキミカ':'id:4'}}};
@@ -130,7 +133,9 @@
     if(p==='/parent/qr')return [200,{code:'MLQ1.1.1.demo',children:fam.map(function(id){var c=db.state.contacts.filter(function(x){return String(x.id)===id;})[0];return {id:id,name:c?c.child:''};})}];
     if(p==='/parent/state'){var o={};Object.keys(db.state.invoices||{}).forEach(function(m){fam.forEach(function(id){var r=db.state.invoices[m][id];
         if(r&&(r.status==='送付済'||r.status==='入金済')){(o[m]=o[m]||{})[id]=r;}});});
-      return [200,{data:{contacts:db.state.contacts.filter(function(c){return fam.indexOf(String(c.id))>-1;}),invoices:o}}];}
+      /* 設定はサーバ（parent.js）と同じ線：振込先は bankShow のときだけ・集金の設定そのものは渡さない */
+      var st=db.state.settings||{},ps={};if(st.shukin&&st.shukin.bankShow===true)['bankName','bankBranch','bankType','bankNo','bankHolder'].forEach(function(k){if(st[k])ps[k]=st[k];});
+      return [200,{data:{contacts:db.state.contacts.filter(function(c){return fam.indexOf(String(c.id))>-1;}),invoices:o,settings:ps}}];}
     if(p==='/parent/tuition'&&method==='GET'){var card=db.cards[email],up={};
       Object.keys(db.state.invoices||{}).forEach(function(m){fam.forEach(function(id){var r=db.state.invoices[m][id];if(r&&r.status==='送付済'){var k=m+'|'+r.due;(up[k]=up[k]||{month:m,due:r.due,amount:0,childIds:[]});up[k].amount+=(+r.total||0)-(r.paidPart||[]).reduce(function(a,x){return a+(+x.amt||0);},0);up[k].childIds.push(id);}});});
       return [200,{practice:false,available:true,card:cardObj(card),upcoming:Object.keys(up).map(function(k){return up[k];}),
@@ -250,6 +255,7 @@ label{display:block;font-size:13px;font-weight:700;color:var(--tx2);margin:10px 
 .login .logo{display:block;width:230px;max-width:70vw;margin:0 auto 6px}
 .login .what{text-align:center;font-weight:700;color:var(--tx2);letter-spacing:.12em;font-size:13px;margin-bottom:8px}
 .foot{text-align:center;font-size:11.5px;color:var(--tx3);margin-top:20px}
+.bank{width:100%;border-collapse:collapse;font-size:14.5px}.bank th{text-align:left;color:var(--tx2);font-weight:700;width:6.5em;padding:5px 0;vertical-align:top}.bank td{padding:5px 0;font-weight:700}.bank tr+tr th,.bank tr+tr td{border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -376,6 +382,13 @@ function billRowHTML(b){var r=b.r,p=payFor(b.mk,b.cid),st,pt=r.status==='送付�
   return '<div class="bill"><div class="hd"><b>'+esc(mLabel(b.mk))+'</b><span class="muted">'+esc(kidName(b.cid))+'</span><span class="amt num">'+yen(pt?leftOf(r):r.total)+'</span></div><div>'+st+(pt?' <span class="muted">'+yen(r.total)+' のうち '+yen(pt)+' は園で受け取りずみ</span>':'')
     +(r.status==='入金済'&&r.payMethod?' <span class="muted">'+esc(r.payMethod)+'</span>':'')+'</div>'
     +(L.length?'<details><summary>明細を見る</summary><table>'+L.map(function(x){return '<tr><td>'+esc(x.name)+(x.qty>1?' ×'+x.qty:'')+'</td><td class="r num">'+yen(x.amount)+'</td></tr>';}).join('')+'</table></details>':'')+'</div>';}
+/* 振込先（2026-12-18）。園が「保護者のページに出す」と決めたときだけ、サーバが settings に入れて渡す */
+function bankBoxHTML(){var t=(S.data&&S.data.settings)||{};if(!t.bankName||!t.bankNo)return '';
+  var tui=S.tui||{};
+  return '<div class="card">'+secH('sec-b','bills','お振込みの場合')
+    +'<p class="muted" style="margin-top:0">'+(tui.card?'カードが通らなかったときや、振込でお支払いになるときは':'現金でお支払いにならないときは')+'、こちらへお振込みください。振込名義は、保護者のお名前でお願いします。</p>'
+    +'<table class="bank">'+[['銀行',t.bankName],['支店',t.bankBranch],['種類',t.bankType||'普通'],['口座番号',t.bankNo],['口座名義',t.bankHolder]].map(function(x){return '<tr><th>'+x[0]+'</th><td>'+esc(x[1]||'')+'</td></tr>';}).join('')+'</table>'
+    +'<p class="muted" style="margin:8px 0 0">園で入金を確かめると「お支払い済み」に変わります。</p></div>';}
 function cardBoxHTML(){var tui=S.tui||{},h='<div class="card">'+secH('sec-p','card','お支払いのカード');
   if(!tui.available&&!tui.card)return h+'<p class="muted" style="margin:0">この園では、まだカードでのお支払いを受け付けていません。お支払いの方法は園にお問い合わせください（現金・振込など）。</p></div>';
   if(tui.card)h+='<div class="cardrow"><span class="cardicon" aria-hidden="true"></span><div><b>'+esc(tui.card.brand)+' ・・・・ '+esc(tui.card.last4)+'</b><div class="muted">有効期限 '+esc(tui.card.exp)+'</div></div></div>'
@@ -399,6 +412,7 @@ function homeHTML(){
     }else h+='<p class="muted" style="margin:6px 0 0">いまお支払いの必要なものはありません。</p>';
     h+='</div>'+failedHTML();
     if(unpaid.length)h+='<div class="card">'+secH('sec-b','bills','お支払いがまだのご請求')+unpaid.map(billRowHTML).join('')+'</div>';
+    if(unpaid.length)h+=bankBoxHTML();
   }else if(tab==='bills'){
     h+='<div class="card">'+secH('sec-b','bills','ご請求')+(list.length?list.map(billRowHTML).join(''):'<div class="empty">園からのご請求はまだありません。</div>')+'</div>'
       +'<p class="foot">ご請求の内容についてのお問い合わせは、園へお願いします。</p>';
