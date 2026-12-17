@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<title>Miralink Pay（仮）見本</title>
+<title>Miralink Pay 見本</title>
 <meta name="claude:search" content="保育園の集金をキャッシュレスにするサービスの見本。園のパソコン画面と保護者のスマホ画面を並べて、請求を作って送る・カードで引き落とす・現金を記録する流れを押して試せる。紫と白の管理画面と、オレンジ系のスマホ画面。">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,17 +45,18 @@ ol li{margin:4px 0}
 .points b{display:block;font-size:14px;margin-bottom:2px}
 .points span{font-size:13px;color:var(--tx2)}
 @media(max-width:1100px){.grid{grid-template-columns:1fr}.phone{max-width:400px;margin:0 auto}}
+.famsw{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.famsw button{border:1px solid #D9D2EA;background:#fff;border-radius:99px;padding:5px 12px;font-weight:700;font-size:12.5px;cursor:pointer;color:#4A4558}.famsw button.on{background:#5128C8;color:#fff;border-color:#5128C8}
 </style>
 
 <div class="wrap">
   <div class="head">
-    <div class="logo">Miralink <b>Pay</b><i>（仮）</i></div>
+    <div class="logo">Miralink <b>Pay</b></div>
     <span class="tag">保育園の集金をキャッシュレスに・見本</span>
   </div>
-  <p class="lead">園が毎月の請求を作って送ると、保護者のスマホに届き、登録したカードで支払期日に自動で引き落とされます。延長保育料は登降園の記録から自動で計算します。左が園の画面、右が保護者のスマホの画面です。どちらも実際に押せます（お金は動きません）。</p>
+  <p class="lead">園が毎月の請求書を作成して発行すると、保護者のスマホに届き、登録したカードで支払期日に自動で引き落とされます。延長保育料は登降園の記録から自動で計算します。左が園の画面、右が保護者のスマホの画面です。どちらも実際に押せます（お金は動きません）。</p>
 
   <div class="points">
-    <div><b>園は請求を作って送るだけ</b><span>保育料・給食費などの項目を一度決めれば、毎月まとめて作れます</span></div>
+    <div><b>園は請求書を作成して発行するだけ</b><span>保育料・給食費などの項目を一度決めれば、毎月まとめて作れます</span></div>
     <div><b>登園・降園は QR で</b><span>玄関の端末に保護者がスマホの QR をかざすだけ。その時刻から延長保育料を自動で計算します</span></div>
     <div><b>入金の確認が速い</b><span>カードは期日に自動で。振込は銀行の明細を入れると、どのご家庭かを当てて、確かめて記録するだけ</span></div>
     <div><b>お金は園の口座に直接</b><span>運営は預からない形（Stripe）。保護者への上乗せはありません</span></div>
@@ -65,24 +66,24 @@ ol li{margin:4px 0}
     <div class="pane"><div class="ph"><span class="dot" style="background:#5128C8"></span>園の画面（パソコン）<a href="school.html" target="_blank" rel="noopener">別のタブで開く</a></div>
       <iframe id="school" src="school.html" title="園の画面" allow="camera; fullscreen"></iframe></div>
     <div class="side">
-      <div class="phone"><iframe id="parent" src="parent.html" title="保護者の画面"></iframe></div>
+      <div class="famsw" role="group" aria-label="保護者の画面のご家庭"><button data-fam="1" class="on">山田さん（カード払い・2人）</button><button data-fam="5">高橋さん（カードが通らない）</button><button data-fam="4">鈴木さん（現金・振込）</button></div>
+      <div class="phone"><iframe id="parent" src="parent.html?fam=1" title="保護者の画面"></iframe></div>
       <div class="card">
         <h2>試してほしい流れ</h2>
         <ol>
-          <li><span class="who s">園</span>「登園・降園」で「QR の読み取りをはじめる」→ カメラの代わりのボタンで、山田さんの登園・降園を入れる（お迎えは 18:00 より後なら延長に数えます）</li>
-          <li><span class="who p">保護者</span>スマホの「登降園QR」に、玄関でかざす QR が出る</li>
-          <li><span class="who s">園</span>「登園・降園」の「直す」で時刻を直すと、直した跡が残る</li>
-          <li><span class="who s">園</span>「集金の種類」で、項目ごとに「かかる子」を見る（給食費はお弁当の高橋くんを除く・英語教室は申し込んだ2人・クリスマス会はきりん組だけ）。「園児と家族」の「直す」でも、子どもごとにチェックで変えられる</li>
-          <li><span class="who s">園</span>同じ「集金の種類」の下で振込先を入れ、「保護者のお支払いページに出す」</li>
-          <li><span class="who s">園</span>「集金」で「この月の請求を作る」→ 子どもごとに違う金額で作られる。先月の延長保育の行も「明細」で見る</li>
-          <li><span class="who s">園</span>「未発行をまとめて送る」</li>
-          <li><span class="who p">保護者</span>山田さんのスマホに、ゆいちゃん・そらくん2人分と、振込先が届く</li>
+          <li><span class="who s">園</span>「集金の種類」で、項目ごとの「かかる子」・振込先・請求書と領収書に載せる園の情報を見る</li>
+          <li><span class="who s">園</span>「集金」の上に、請求額合計・入金済・未入金額と、必要発行件数・発行済み件数・請求書未発行件数。月の横に引落予定日</li>
+          <li><span class="who s">園</span>「今月の請求書を作成する」→ 子どもごとの金額が入る。「明細」で確かめる（保護者にはまだ届かない）</li>
+          <li><span class="who s">園</span>「作成した請求書を発行する」→ 保護者のスマホに届く。支払い状況は「引落予定（カード）」「未入金（現金・振込）」など払い方つきで出る</li>
+          <li><span class="who p">保護者</span>山田さん：「今月のご請求額」に2人分の内訳と「引落予定」。「請求書を発行」で請求書を出せる</li>
           <li><span class="who x">見本</span>下の「支払期日を迎えたことにする」を押す</li>
-          <li><span class="who s">園</span>カードのご家庭は「入金済（カード）」に。高橋さんはカードが通らず、払い直しの案内に</li>
-          <li><span class="who s">園</span>「入金の確認」に、月をまたいでまだのご家庭が並ぶ（鈴木さん2か月分・伊藤さん・高橋さん）</li>
-          <li><span class="who s">園</span>「見本の明細を入れる」→ 鈴木さんは覚えた名義で自動、ほかは SI が候補を出す。登録と別の家族の名義（タカハシ ユミ）も候補になる</li>
-          <li><span class="who s">園</span>チェックを確かめて「記録する」。伊藤さんの 20,000円は「一部入金」になり、残りが出る</li>
-          <li><span class="who s">園</span>同じ明細をもう一度入れても「記録ずみ」になり、二重には入らない</li>
+          <li><span class="who p">保護者</span>山田さんは「引落済」に。「領収書を発行」は1回だけ（2回目は断られる）</li>
+          <li><span class="who s">園</span>右上の鈴に「領収書を発行しました」のお知らせ。「年間のまとめ」の下で発行の記録を見て、「再発行を許可」できる</li>
+          <li><span class="who p">保護者</span>上の「高橋さん」に切り替える → カードが通らず「引落不可」。下に振込先と「◯月◯日までにお振込みください」</li>
+          <li><span class="who p">保護者</span>「鈴木さん」に切り替える → カードが無いご家庭は「お支払い待ち」と振込先・期日</li>
+          <li><span class="who s">園</span>「年間のまとめ」→ 月ごとの売上額・入金済額・未入金額。年度／暦年の切り替え・「印刷・PDF」・「シート用に書き出す（CSV）」</li>
+          <li><span class="who s">園</span>「入金の確認」→「見本の明細を入れる」で、銀行の明細からどのご家庭の入金かを当てる</li>
+          <li><span class="who s">園</span>「登園・降園」で QR を読む（カメラの代わりのボタン）。お迎えが遅れた分は翌月の延長保育料に入る</li>
         </ol>
         <div class="ctl">
           <button class="btn pri" id="charge">支払期日を迎えたことにする</button>
@@ -96,12 +97,13 @@ ol li{margin:4px 0}
 
 <script>
 (function(){
+  [].forEach.call(document.querySelectorAll('[data-fam]'),function(b){b.onclick=function(){[].forEach.call(document.querySelectorAll('[data-fam]'),function(x){x.className=x===b?'on':'';});document.getElementById('parent').src='parent.html?fam='+b.getAttribute('data-fam');};});
   function reloadBoth(){['school','parent'].forEach(function(id){var f=document.getElementById(id);f.src=f.src;});}
   function frameWin(){return document.getElementById('school').contentWindow;}
   document.getElementById('charge').onclick=function(){
     var w=frameWin();if(!w||!w.MPAY_DEMO_CHARGE)return;
     var r=w.MPAY_DEMO_CHARGE();
-    document.getElementById('msg').textContent=(r.ok||r.ng)?'カードで '+r.ok+' 件引き落とし、'+r.ng+' 件は通りませんでした。':'引き落とすものがありません（園で「送る」を押したあとに試してください）';
+    document.getElementById('msg').textContent=(r.ok||r.ng)?'カードで '+r.ok+' 件引き落とし、'+r.ng+' 件は通りませんでした。':'引き落とすものがありません（園で「発行する」を押したあとに試してください）';
     reloadBoth();
   };
   document.getElementById('reset').onclick=function(){
