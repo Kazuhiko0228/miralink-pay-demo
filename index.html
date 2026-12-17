@@ -57,7 +57,7 @@ ol li{margin:4px 0}
   <div class="points">
     <div><b>園は請求を作って送るだけ</b><span>保育料・給食費などの項目を一度決めれば、毎月まとめて作れます</span></div>
     <div><b>登園・降園は QR で</b><span>玄関の端末に保護者がスマホの QR をかざすだけ。その時刻から延長保育料を自動で計算します</span></div>
-    <div><b>集金袋と入金の確認が要らない</b><span>カードのご家庭は期日に自動で。現金・振込のご家庭は押して記録</span></div>
+    <div><b>入金の確認が速い</b><span>カードは期日に自動で。振込は銀行の明細を入れると、どのご家庭かを当てて、確かめて記録するだけ</span></div>
     <div><b>お金は園の口座に直接</b><span>運営は預からない形（Stripe）。保護者への上乗せはありません</span></div>
   </div>
 
@@ -77,7 +77,10 @@ ol li{margin:4px 0}
           <li><span class="who p">保護者</span>山田さんのスマホに、ゆいちゃん・そらくん2人分が届く</li>
           <li><span class="who x">見本</span>下の「支払期日を迎えたことにする」を押す</li>
           <li><span class="who s">園</span>カードのご家庭は「入金済（カード）」に。高橋さんはカードが通らず、払い直しの案内に</li>
-          <li><span class="who s">園</span>鈴木さん（メールなし）は「入金を記録」で現金を記録</li>
+          <li><span class="who s">園</span>「入金の確認」に、月をまたいでまだのご家庭が並ぶ（鈴木さん2か月分・伊藤さん・高橋さん）</li>
+          <li><span class="who s">園</span>「見本の明細を入れる」→ 鈴木さんは覚えた名義で自動、ほかは SI が候補を出す。登録と別の家族の名義（タカハシ ユミ）も候補になる</li>
+          <li><span class="who s">園</span>チェックを確かめて「記録する」。伊藤さんの 20,000円は「一部入金」になり、残りが出る</li>
+          <li><span class="who s">園</span>同じ明細をもう一度入れても「記録ずみ」になり、二重には入らない</li>
         </ol>
         <div class="ctl">
           <button class="btn pri" id="charge">支払期日を迎えたことにする</button>

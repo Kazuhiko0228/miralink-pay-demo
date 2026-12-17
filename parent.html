@@ -11,7 +11,7 @@
    園で「送る」と保護者の画面に届き、保護者がカードを登録すると園の画面に出る。お金は動かない。 */
 (function(){
   var API='https://cocoas-api-production.up.railway.app';
-  var KEY='mpay_demo_v2';
+  var KEY='mpay_demo_v3';
   try{sessionStorage.removeItem('mpay_api');}catch(e){}
   var who=window.MPAY_DEMO_WHO; /* 'school' か 'parent' */
   /* 玄関の端末：カメラの代わりに押せるボタン（ご家庭ごと） */
@@ -24,7 +24,7 @@
   function mk(d){return d.toISOString().slice(0,7);}
   function prevMk(m){var y=+m.slice(0,4),mo=+m.slice(5,7)-1;if(mo<1){mo=12;y--;}return y+'-'+pad(mo);}
   function seed(){
-    var cur=mk(jstNow()),pm=prevMk(cur);
+    var cur=mk(jstNow()),pm=prevMk(cur),ppm=prevMk(pm);
     var contacts=[
       {id:1,kind:'enrolled',name:'山田 花子',child:'山田 ゆい',klass:'ひよこ組',email:'yamada@example.jp'},
       {id:2,kind:'enrolled',name:'山田 花子',child:'山田 そら',klass:'うさぎ組',email:'yamada@example.jp'},
@@ -41,10 +41,14 @@
     var settings={shukin:{dueDay:27,items:[
       {id:'a',name:'保育料',price:32000,every:'month'},{id:'b',name:'給食費',price:4500,every:'month'},
       {id:'c',name:'教材費',price:800,every:'month'},{id:'d',name:'クリスマス会',price:1500,every:'once',month:cur}],
-      encho:{on:true,from:'18:00',step:30,price:200,cap:3000}}};
-    function inv(id,total,st,how){var r={plan:'',extras:[{name:'保育料',qty:1,price:32000},{name:'給食費',qty:1,price:4500},{name:'教材費',qty:1,price:800}],discount:0,discountNote:'',
-      due:pm+'-27',status:st,issuedAt:pm+'-01',sentAt:pm+'-01',paidAt:st==='入金済'?pm+'-27':'',total:37300,shukin:1};if(how)r.payMethod=how;return r;}
-    var invoices={};invoices[pm]={1:inv(1,0,'入金済','カード'),2:inv(2,0,'入金済','カード'),3:inv(3,0,'入金済','カード'),4:inv(4,0,'入金済','現金'),5:inv(5,0,'送付済'),6:inv(6,0,'入金済','振込')};
+      encho:{on:true,from:'18:00',step:30,price:200,cap:3000},
+      /* 前に確かめた振込名義（入金の確認で、SI に聞かずに当てる） */
+      payers:{'スズキミカ':'id:4'}}};
+    function inv(m,st,how){var r={plan:'',extras:[{name:'保育料',qty:1,price:32000},{name:'給食費',qty:1,price:4500},{name:'教材費',qty:1,price:800}],discount:0,discountNote:'',
+      due:m+'-27',status:st,issuedAt:m+'-01',sentAt:m+'-01',paidAt:st==='入金済'?m+'-27':'',total:37300,shukin:1};if(how)r.payMethod=how;return r;}
+    /* 振込のご家庭：鈴木さんは2か月分まだ・伊藤さんは先月分まだ（入金の確認の見本） */
+    var invoices={};invoices[ppm]={1:inv(ppm,'入金済','カード'),2:inv(ppm,'入金済','カード'),3:inv(ppm,'入金済','カード'),4:inv(ppm,'送付済'),5:inv(ppm,'入金済','カード'),6:inv(ppm,'入金済','振込')};
+    invoices[pm]={1:inv(pm,'入金済','カード'),2:inv(pm,'入金済','カード'),3:inv(pm,'入金済','カード'),4:inv(pm,'送付済'),5:inv(pm,'送付済'),6:inv(pm,'送付済')};
     return {state:{contacts:contacts,'rec_登園シート':sheet,settings:settings,invoices:invoices},
       cards:{'yamada@example.jp':{brand:'Visa',last4:'4242',exp:'08/29'},'sato@example.jp':{brand:'Mastercard',last4:'5454',exp:'11/28'},'takahashi@example.jp':{brand:'JCB',last4:'0005',exp:'02/27',fail:true}},
       payments:[{id:1,kind:'請求書',month:pm,childIds:['1','2'],name:pm.slice(5)+'月分 保育料など',amount:74600,status:'支払済',at:pm+'-27T09:00'},
@@ -54,6 +58,15 @@
   }
   function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.state)return v;}catch(e){}var s=seed();save(s);return s;}
   function save(db){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}}
+  /* 見本の銀行の明細（ネットバンキングの CSV と同じ形）。名義はカタカナ、出金の行も混ざる */
+  (function(){var cur=mk(jstNow());
+    window.MPAY_DEMO_BANK=['日付,摘要,お支払金額,お預り金額,差引残高',
+      cur+'/03,振込 スズキ ミカ,,74600,1074600',
+      cur+'/04,振込 タカハシ ユミ,,37300,1111900',
+      cur+'/05,振込 イトウ サヤカ,,20000,1131900',
+      cur+'/06,カ)ミライフドウサン,,120000,1251900',
+      cur+'/07,口座振替 デンキリヨウキン,8800,,1243100',
+      cur+'/10,リソク,,3,1243103'].join('\n');})();
   window.MPAY_DEMO_RESET=function(){try{localStorage.removeItem(KEY);}catch(e){}};
 
   function sur(c){return String(c.name||'').split(/[\s　]+/)[0];}
@@ -93,6 +106,20 @@
       var ch=famOf(db,mq[1]).map(function(id){var c=db.state.contacts.filter(function(x){return String(x.id)===id;})[0];return c&&c.kind==='enrolled'?{id:id,name:c.child,klass:c.klass}:null;}).filter(Boolean);
       if(!ch.length)return [404,{error:'在園のお子さまが見つかりません',code:'no_child'}];
       return [200,{children:ch}];}
+    /* 入金の仕分け（見本）。本物は SI に聞く。見本では名前の読みと金額で、それらしい答えを返す */
+    if(p==='/pay/bank-match'){
+      var YOMI={'山田':'ヤマダ','佐藤':'サトウ','鈴木':'スズキ','高橋':'タカハシ','伊藤':'イトウ','花子':'ハナコ','一郎':'イチロウ','みか':'ミカ','誠':'マコト','さやか':'サヤカ'};
+      var F={};Object.keys(db.state.invoices||{}).sort().forEach(function(m){Object.keys(db.state.invoices[m]).forEach(function(id){var r=db.state.invoices[m][id];if(!r||r.status!=='送付済')return;
+        var c=db.state.contacts.filter(function(x){return String(x.id)===String(id);})[0];if(!c)return;
+        var part=(r.paidPart||[]).reduce(function(a,x){return a+(+x.amt||0);},0),left=(+r.total||0)-part;if(left<=0)return;
+        var k=(c.email&&sur(c))?c.email.toLowerCase()+'|'+sur(c):'id:'+c.id,nm=String(c.name||'').split(/[\s　]+/);
+        var f=F[k]||(F[k]={key:k,sei:YOMI[nm[0]]||'',mei:YOMI[nm[1]]||'',bills:[]});f.bills.push(left);});});
+      var res=[];((body&&body.rows)||[]).forEach(function(r){var nm=String(r.name||'').replace(/\s+/g,' ').split(' ');
+        Object.keys(F).forEach(function(k){var f=F[k];if(!f.sei||nm[0]!==f.sei)return;var s2=0,fit=false;f.bills.forEach(function(v){s2+=v;if(s2===r.amount)fit=true;});
+          var same=nm[1]===f.mei;
+          res.push({i:r.i,key:k,confidence:same&&fit?'高':(same||fit?'中':'低'),amountFits:fit,
+            reason:same?(fit?'名前と金額が一致':'名前が一致・金額は一部'):(fit?'名字と金額が一致（名は保護者と違う）':'名字だけ一致')});});});
+      return [200,{ok:true,results:res}];}
     if(p==='/tuition/connect')return [200,{practice:true,state:'有効'}];
     if(p==='/tuition/connect/dashboard')return [200,{}];
     if(p==='/parents/invite'){var sent=[],sk=[];db.state.contacts.forEach(function(c){if(c.kind!=='enrolled')return;if(!c.email)sk.push({child:c.child,why:'メールアドレスが入っていません（紙で案内してください）'});else sent.push({child:c.child,email:c.email});});
@@ -105,7 +132,7 @@
         if(r&&(r.status==='送付済'||r.status==='入金済')){(o[m]=o[m]||{})[id]=r;}});});
       return [200,{data:{contacts:db.state.contacts.filter(function(c){return fam.indexOf(String(c.id))>-1;}),invoices:o}}];}
     if(p==='/parent/tuition'&&method==='GET'){var card=db.cards[email],up={};
-      Object.keys(db.state.invoices||{}).forEach(function(m){fam.forEach(function(id){var r=db.state.invoices[m][id];if(r&&r.status==='送付済'){var k=m+'|'+r.due;(up[k]=up[k]||{month:m,due:r.due,amount:0,childIds:[]});up[k].amount+=+r.total||0;up[k].childIds.push(id);}});});
+      Object.keys(db.state.invoices||{}).forEach(function(m){fam.forEach(function(id){var r=db.state.invoices[m][id];if(r&&r.status==='送付済'){var k=m+'|'+r.due;(up[k]=up[k]||{month:m,due:r.due,amount:0,childIds:[]});up[k].amount+=(+r.total||0)-(r.paidPart||[]).reduce(function(a,x){return a+(+x.amt||0);},0);up[k].childIds.push(id);}});});
       return [200,{practice:false,available:true,card:cardObj(card),upcoming:Object.keys(up).map(function(k){return up[k];}),
         payments:db.payments.filter(function(x){return x.childIds.some(function(c){return fam.indexOf(String(c))>-1;});}).slice().reverse()}];}
     if(p==='/parent/tuition/card'&&method==='POST'){db.cards[email]={brand:'Visa',last4:'4242',exp:'08/29'};save(db);return [200,{practice:true,card:cardObj(db.cards[email])}];}
@@ -122,7 +149,7 @@
     var path=url.replace(/^https?:\/\/[^\/]+/,''),method=(opt&&opt.method)||'GET',body=null;
     try{body=opt&&opt.body?JSON.parse(opt.body):null;}catch(e){}
     var r=route(method,path,body);
-    return new Promise(function(res){setTimeout(function(){res(new Response(JSON.stringify(r[1]),{status:r[0],headers:{'Content-Type':'application/json'}}));},120);});
+    return new Promise(function(res){setTimeout(function(){res(new Response(JSON.stringify(r[1]),{status:r[0],headers:{'Content-Type':'application/json'}}));},path.indexOf('/pay/bank-match')===0?1200:120);});
   };
   /* 見本を並べて見る画面（iframe）では、確かめの小窓（confirm・alert）が止められることがある。
      見本では「はい」として進め、文は画面の上に少し出す */
@@ -337,13 +364,16 @@ function failedHTML(){var h='';
   ((S.tui&&S.tui.payments)||[]).filter(function(p){return p.status==='失敗';}).forEach(function(p){
     h+='<div class="alert ng"><b>'+esc(mLabel(p.month))+' '+yen(p.amount)+' のお支払いができませんでした。</b><br>'+esc(p.error||'')+'<div style="margin-top:8px"><button class="btn sm" data-again="'+p.id+'">カードで払い直す</button></div></div>';});
   return h;}
-function billRowHTML(b){var r=b.r,p=payFor(b.mk,b.cid),st;
+/* 園が振込・現金で一部を受け取った分（paidPart・2026-12-18）を引いた残り */
+function partSum(r){return (Array.isArray(r&&r.paidPart)?r.paidPart:[]).reduce(function(a,x){return a+(+x.amt||0);},0);}
+function leftOf(r){return r.status==='送付済'?Math.max(0,(+r.total||0)-partSum(r)):0;}
+function billRowHTML(b){var r=b.r,p=payFor(b.mk,b.cid),st,pt=r.status==='送付済'?partSum(r):0;
   if(r.status==='入金済')st='<span class="pill ok">お支払い済み</span>';
   else if(p&&p.status==='処理中')st='<span class="pill wait">お支払い中</span>';
   else if(p&&p.status==='失敗')st='<span class="pill ng">できませんでした</span>';
   else st='<span class="pill wait">期日 '+esc(md(r.due))+'</span>';
   var L=linesOf(r);
-  return '<div class="bill"><div class="hd"><b>'+esc(mLabel(b.mk))+'</b><span class="muted">'+esc(kidName(b.cid))+'</span><span class="amt num">'+yen(r.total)+'</span></div><div>'+st
+  return '<div class="bill"><div class="hd"><b>'+esc(mLabel(b.mk))+'</b><span class="muted">'+esc(kidName(b.cid))+'</span><span class="amt num">'+yen(pt?leftOf(r):r.total)+'</span></div><div>'+st+(pt?' <span class="muted">'+yen(r.total)+' のうち '+yen(pt)+' は園で受け取りずみ</span>':'')
     +(r.status==='入金済'&&r.payMethod?' <span class="muted">'+esc(r.payMethod)+'</span>':'')+'</div>'
     +(L.length?'<details><summary>明細を見る</summary><table>'+L.map(function(x){return '<tr><td>'+esc(x.name)+(x.qty>1?' ×'+x.qty:'')+'</td><td class="r num">'+yen(x.amount)+'</td></tr>';}).join('')+'</table></details>':'')+'</div>';}
 function cardBoxHTML(){var tui=S.tui||{},h='<div class="card">'+secH('sec-p','card','お支払いのカード');
@@ -355,7 +385,8 @@ function cardBoxHTML(){var tui=S.tui||{},h='<div class="card">'+secH('sec-p','ca
 function homeHTML(){
   var t=(S.me&&S.me.tenant)||{},tui=S.tui||{},list=bills(),tab=S.tab||'home';
   var unpaid=list.filter(function(b){return b.r.status==='送付済';});
-  var sum=unpaid.reduce(function(a,b){return a+(+b.r.total||0);},0);
+  /* ★一部を受け取りずみの請求は残りだけを数える。以前は total を足していたので、払った分まで「まだ」に出ていた */
+  var sum=unpaid.reduce(function(a,b){return a+leftOf(b.r);},0);
   var h='<div class="topbar"><span class="mark">Miralink <b>Pay</b><i>（仮）</i></span><div class="sch">'+esc(t.name||'')+'<br><span style="font-weight:500">園へのお支払い</span></div></div><div class="body">';
   if(S.msg)h+='<div class="alert '+S.msg.k+'" role="status">'+esc(S.msg.t)+'</div>';
   if(tui.practice)h+='<div class="alert wait">いまはお試しの状態です。カードの登録とお支払いは、実際には行われません。</div>';
