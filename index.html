@@ -56,21 +56,23 @@ ol li{margin:4px 0}
 
   <div class="points">
     <div><b>園は請求を作って送るだけ</b><span>保育料・給食費などの項目を一度決めれば、毎月まとめて作れます</span></div>
-    <div><b>延長保育を自動で計算</b><span>お迎えの時刻（QR の記録）から、先月の延長分を請求に1行で入れます</span></div>
+    <div><b>登園・降園は QR で</b><span>玄関の端末に保護者がスマホの QR をかざすだけ。その時刻から延長保育料を自動で計算します</span></div>
     <div><b>集金袋と入金の確認が要らない</b><span>カードのご家庭は期日に自動で。現金・振込のご家庭は押して記録</span></div>
     <div><b>お金は園の口座に直接</b><span>運営は預からない形（Stripe）。保護者への上乗せはありません</span></div>
   </div>
 
   <div class="grid">
     <div class="pane"><div class="ph"><span class="dot" style="background:#5128C8"></span>園の画面（パソコン）<a href="school.html" target="_blank" rel="noopener">別のタブで開く</a></div>
-      <iframe id="school" src="school.html" title="園の画面"></iframe></div>
+      <iframe id="school" src="school.html" title="園の画面" allow="camera; fullscreen"></iframe></div>
     <div class="side">
       <div class="phone"><iframe id="parent" src="parent.html" title="保護者の画面"></iframe></div>
       <div class="card">
         <h2>試してほしい流れ</h2>
         <ol>
-          <li><span class="who s">園</span>「集金の種類」と「延長保育」を見る</li>
-          <li><span class="who s">園</span>「集金」で「この月の請求を作る」→ 延長保育の行が入っているか「明細」で見る</li>
+          <li><span class="who s">園</span>「登園・降園」で「QR の読み取りをはじめる」→ カメラの代わりのボタンで、山田さんの登園・降園を入れる（お迎えは 18:00 より後なら延長に数えます）</li>
+          <li><span class="who p">保護者</span>スマホの「登降園QR」に、玄関でかざす QR が出る</li>
+          <li><span class="who s">園</span>「登園・降園」の「直す」で時刻を直すと、直した跡が残る</li>
+          <li><span class="who s">園</span>「集金」で「この月の請求を作る」→ 先月の延長保育の行が入っているか「明細」で見る</li>
           <li><span class="who s">園</span>「未発行をまとめて送る」</li>
           <li><span class="who p">保護者</span>山田さんのスマホに、ゆいちゃん・そらくん2人分が届く</li>
           <li><span class="who x">見本</span>下の「支払期日を迎えたことにする」を押す</li>
