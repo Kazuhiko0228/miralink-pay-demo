@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Miralink Pay（仮）見本</title>
+<meta name="claude:search" content="保育園の集金をキャッシュレスにするサービスの見本。園のパソコン画面と保護者のスマホ画面を並べて、請求を作って送る・カードで引き落とす・現金を記録する流れを押して試せる。紫と白の管理画面と、オレンジ系のスマホ画面。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Nunito+Sans:wght@700;800&display=swap">
+<style>
+:root{--bg:#F7F5FC;--card:#fff;--main:#5128C8;--main-h:#4320A8;--acc:#CA3589;--orange:#EE6A12;--blue:#0A86DA;--tx:#302449;--tx2:#756C85;--line:#E6E0EF;--sel:#EEE7FB}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"M PLUS Rounded 1c",system-ui,"Hiragino Sans",sans-serif;font-weight:500;font-size:14.5px;line-height:1.7}
+.wrap{max-width:1360px;margin:0 auto;padding:22px 20px 40px}
+.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.logo{font-family:"Nunito Sans","M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:30px;letter-spacing:.01em;line-height:1.1}
+.logo b{color:var(--main)}
+.logo i{font-style:normal;font-size:13px;color:var(--tx2);font-family:"M PLUS Rounded 1c",sans-serif;margin-left:4px}
+.tag{font-size:12px;font-weight:800;color:var(--main);background:var(--sel);border-radius:99px;padding:3px 12px}
+.lead{max-width:760px;margin:10px 0 0;color:var(--tx2)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:18px;margin-top:18px;align-items:start}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(48,36,73,.05)}
+.pane .ph{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:13.5px}
+.dot{width:10px;height:10px;border-radius:50%}
+.pane .ph a{margin-left:auto;font-size:12px;color:var(--tx2)}
+iframe{display:block;width:100%;border:0;background:#fff}
+#school{height:780px}
+.phone{background:#1d1630;border-radius:40px;padding:12px;box-shadow:0 20px 44px -26px rgba(48,36,73,.5)}
+.phone iframe{height:752px;border-radius:30px}
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.card h2{font-size:15px;margin:0 0 8px}
+ol{margin:0;padding-left:20px}
+ol li{margin:4px 0}
+.who{display:inline-block;font-size:11px;font-weight:800;border-radius:99px;padding:0 8px;margin-right:4px;vertical-align:1px}
+.who.s{background:var(--sel);color:var(--main)}.who.p{background:#FFF0E3;color:#B2500B}.who.x{background:#F1EFE8;color:#5F5E5A}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{border:1px solid var(--line);background:#fff;color:var(--tx);border-radius:12px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;min-height:42px}
+.btn:hover{background:#F3EEFC;border-color:#C9B8ED}
+.btn.pri{background:var(--main);border-color:var(--main);color:#fff}
+.btn.pri:hover{background:var(--main-h)}
+.btn:focus-visible{outline:3px solid rgba(81,40,200,.3);outline-offset:1px}
+#msg{min-height:22px;font-size:13px;color:var(--main);font-weight:700;margin-top:8px}
+.points{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:18px}
+.points div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+.points b{display:block;font-size:14px;margin-bottom:2px}
+.points span{font-size:13px;color:var(--tx2)}
+@media(max-width:1100px){.grid{grid-template-columns:1fr}.phone{max-width:400px;margin:0 auto}}
+</style>
+
+<div class="wrap">
+  <div class="head">
+    <div class="logo">Miralink <b>Pay</b><i>（仮）</i></div>
+    <span class="tag">保育園の集金をキャッシュレスに・見本</span>
+  </div>
+  <p class="lead">園が毎月の請求を作って送ると、保護者のスマホに届き、登録したカードで支払期日に自動で引き落とされます。延長保育料は登降園の記録から自動で計算します。左が園の画面、右が保護者のスマホの画面です。どちらも実際に押せます（お金は動きません）。</p>
+
+  <div class="points">
+    <div><b>園は請求を作って送るだけ</b><span>保育料・給食費などの項目を一度決めれば、毎月まとめて作れます</span></div>
+    <div><b>延長保育を自動で計算</b><span>お迎えの時刻（QR の記録）から、先月の延長分を請求に1行で入れます</span></div>
+    <div><b>集金袋と入金の確認が要らない</b><span>カードのご家庭は期日に自動で。現金・振込のご家庭は押して記録</span></div>
+    <div><b>お金は園の口座に直接</b><span>運営は預からない形（Stripe）。保護者への上乗せはありません</span></div>
+  </div>
+
+  <div class="grid">
+    <div class="pane"><div class="ph"><span class="dot" style="background:#5128C8"></span>園の画面（パソコン）<a href="school.html" target="_blank" rel="noopener">別のタブで開く</a></div>
+      <iframe id="school" src="school.html" title="園の画面"></iframe></div>
+    <div class="side">
+      <div class="phone"><iframe id="parent" src="parent.html" title="保護者の画面"></iframe></div>
+      <div class="card">
+        <h2>試してほしい流れ</h2>
+        <ol>
+          <li><span class="who s">園</span>「集金の種類」と「延長保育」を見る</li>
+          <li><span class="who s">園</span>「集金」で「この月の請求を作る」→ 延長保育の行が入っているか「明細」で見る</li>
+          <li><span class="who s">園</span>「未発行をまとめて送る」</li>
+          <li><span class="who p">保護者</span>山田さんのスマホに、ゆいちゃん・そらくん2人分が届く</li>
+          <li><span class="who x">見本</span>下の「支払期日を迎えたことにする」を押す</li>
+          <li><span class="who s">園</span>カードのご家庭は「入金済（カード）」に。高橋さんはカードが通らず、払い直しの案内に</li>
+          <li><span class="who s">園</span>鈴木さん（メールなし）は「入金を記録」で現金を記録</li>
+        </ol>
+        <div class="ctl">
+          <button class="btn pri" id="charge">支払期日を迎えたことにする</button>
+          <button class="btn" id="reset">見本をはじめに戻す</button>
+        </div>
+        <div id="msg" role="status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  function reloadBoth(){['school','parent'].forEach(function(id){var f=document.getElementById(id);f.src=f.src;});}
+  function frameWin(){return document.getElementById('school').contentWindow;}
+  document.getElementById('charge').onclick=function(){
+    var w=frameWin();if(!w||!w.MPAY_DEMO_CHARGE)return;
+    var r=w.MPAY_DEMO_CHARGE();
+    document.getElementById('msg').textContent=(r.ok||r.ng)?'カードで '+r.ok+' 件引き落とし、'+r.ng+' 件は通りませんでした。':'引き落とすものがありません（園で「送る」を押したあとに試してください）';
+    reloadBoth();
+  };
+  document.getElementById('reset').onclick=function(){
+    var w=frameWin();if(w&&w.MPAY_DEMO_RESET)w.MPAY_DEMO_RESET();
+    try{sessionStorage.clear();}catch(e){}
+    document.getElementById('msg').textContent='はじめの状態に戻しました。';
+    reloadBoth();
+  };
+})();
+</script>
