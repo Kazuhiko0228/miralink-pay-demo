@@ -16,7 +16,7 @@
   try{sessionStorage.removeItem('mpay_api');}catch(e){}
   var who=window.MPAY_DEMO_WHO; /* 'school' か 'parent' */
   /* 玄関の端末：カメラの代わりに押せるボタン（ご家庭ごと） */
-  window.MPAY_DEMO_SCAN=[{label:'山田さん（ゆい・そら）',code:'MLQ1.1.1.demo'},{label:'佐藤さん',code:'MLQ1.1.3.demo'},{label:'鈴木さん',code:'MLQ1.1.4.demo'},{label:'高橋さん',code:'MLQ1.1.5.demo'},{label:'伊藤さん',code:'MLQ1.1.6.demo'}];
+  window.MPAY_DEMO_SCAN=[{label:'山田さん（ゆい・そら）',code:'MPQ1.1.1.demo'},{label:'佐藤さん',code:'MPQ1.1.3.demo'},{label:'鈴木さん',code:'MPQ1.1.4.demo'},{label:'高橋さん',code:'MPQ1.1.5.demo'},{label:'伊藤さん',code:'MPQ1.1.6.demo'}];
   if(who==='school'){sessionStorage.setItem('mpay_t','demo');sessionStorage.setItem('mpay_me',JSON.stringify({user:{name:'園長 さくら'},tenant:{id:1,code:'demo',name:'ひまわり保育園',product:'pay'}}));}
   if(who==='parent'){sessionStorage.setItem('mpayp_t','demo');sessionStorage.setItem('mpayp_me',JSON.stringify({parent:{id:1,email:'yamada@example.jp',name:'山田 花子'},tenant:{id:1,code:'demo',name:'ひまわり保育園',product:'pay'}}));}
 
@@ -104,8 +104,8 @@
     if(p==='/tuition/payments'){var m=(qs.match(/month=([\d-]+)/)||[])[1];
       var cards=[];var seen={};db.state.contacts.forEach(function(c){var cc=db.cards[c.email];if(cc&&!seen[c.email]){seen[c.email]=1;cards.push({childIds:famOf(db,c.id),brand:cc.brand,last4:cc.last4});}});
       return [200,{payments:db.payments.filter(function(x){return !m||x.month===m;}),cards:cards}];}
-    /* 登園・降園：QR の中身は「MLQ1.園.子.しるし」。見本ではしるしを見ない */
-    if(p==='/school/qr/resolve'){var mq=/^MLQ1\.1\.(\d+)\./.exec(String((body&&body.code)||''));
+    /* 登園・降園：QR の中身は「MPQ1.園.子.しるし」。見本ではしるしを見ない */
+    if(p==='/school/qr/resolve'){var mq=/^MPQ1\.1\.(\d+)\./.exec(String((body&&body.code)||''));
       if(!mq)return [404,{error:'この園のQRコードではありません',code:'other_school'}];
       var ch=famOf(db,mq[1]).map(function(id){var c=db.state.contacts.filter(function(x){return String(x.id)===id;})[0];return c&&c.kind==='enrolled'?{id:id,name:c.child,klass:c.klass}:null;}).filter(Boolean);
       if(!ch.length)return [404,{error:'在園のお子さまが見つかりません',code:'no_child'}];
@@ -152,7 +152,7 @@
       db.notices.push({id:db.notices.length+1,kind:'receipt',text:kc.name+' 様が '+(+pr[0].slice(5))+'月分（'+kc.child+'）の領収書を'+(rec.reissue?'再発行':'発行')+'しました（'+rec.no+'）',at:now,read:false});
       save(db);return [200,{ok:true,receipt:rec}];}
     if(p==='/parent/login')return [200,{token:'demo',parent:{email:email},tenant:{id:1,name:'ひまわり保育園',product:'pay'}}];
-    if(p==='/parent/qr')return [200,{code:'MLQ1.1.1.demo',children:fam.map(function(id){var c=db.state.contacts.filter(function(x){return String(x.id)===id;})[0];return {id:id,name:c?c.child:''};})}];
+    if(p==='/parent/qr')return [200,{code:'MPQ1.1.1.demo',children:fam.map(function(id){var c=db.state.contacts.filter(function(x){return String(x.id)===id;})[0];return {id:id,name:c?c.child:''};})}];
     if(p==='/parent/state'){var o={};Object.keys(db.state.invoices||{}).forEach(function(m){fam.forEach(function(id){var r=db.state.invoices[m][id];
         if(r&&(r.status==='送付済'||r.status==='入金済')){(o[m]=o[m]||{})[id]=r;}});});
       /* 設定はサーバ（parent.js）と同じ線：振込先は bankShow のときだけ・集金の設定そのものは渡さない */
