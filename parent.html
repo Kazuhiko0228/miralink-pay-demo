@@ -18,7 +18,10 @@
   /* 玄関の端末：カメラの代わりに押せるボタン（ご家庭ごと） */
   window.MPAY_DEMO_SCAN=[{label:'山田さん（ゆい・そら）',code:'MPQ1.1.1.demo'},{label:'佐藤さん',code:'MPQ1.1.3.demo'},{label:'鈴木さん',code:'MPQ1.1.4.demo'},{label:'高橋さん',code:'MPQ1.1.5.demo'},{label:'伊藤さん',code:'MPQ1.1.6.demo'}];
   if(who==='school'){sessionStorage.setItem('mpay_t','demo');sessionStorage.setItem('mpay_me',JSON.stringify({user:{id:1,name:'園長 さくら',role:'管理者'},tenant:{id:1,code:'demo',name:'ひまわり保育園',product:'pay'}}));}
-  if(who==='parent'){sessionStorage.setItem('mpayp_t','demo');sessionStorage.setItem('mpayp_me',JSON.stringify({parent:{id:1,email:'yamada@example.jp',name:'山田 花子'},tenant:{id:1,code:'demo',name:'ひまわり保育園',product:'pay'}}));}
+  /* 保護者：選んだご家庭（?fam=1 山田・5 高橋・4 鈴木）のメールを「アカウント」に出す */
+  var fam0=1;try{var fq=location.search.match(/[?&]fam=(\d+)/);fam0=fq?+fq[1]:+(sessionStorage.getItem('mpay_demo_fam')||1);}catch(e){}
+  var FAMME={1:['yamada@example.jp','山田 花子'],5:['takahashi@example.jp','高橋 誠'],4:['suzuki@example.jp','鈴木 みか']}[fam0]||['yamada@example.jp','山田 花子'];
+  if(who==='parent'){sessionStorage.setItem('mpayp_t','demo');sessionStorage.setItem('mpayp_me',JSON.stringify({parent:{id:1,email:FAMME[0],name:FAMME[1]},tenant:{id:1,code:'demo',name:'ひまわり保育園',product:'pay'}}));}
 
   function pad(n){return (n<10?'0':'')+n;}
   function jstNow(){return new Date(Date.now()+9*3600*1000);}
@@ -223,6 +226,9 @@
     document.body.appendChild(d);setTimeout(function(){d.remove();},3200);}
   window.confirm=function(msg){note('確認：'+msg);return true;};
   window.alert=function(msg){note(msg);};
+  /* 見本はログインなしで開く（Remi さんの確認用・2026-12-21）。ログアウトを押しても見本から外さない */
+  document.addEventListener('click',function(e){var t=e.target&&e.target.closest&&e.target.closest('#out');if(!t)return;
+    e.preventDefault();e.stopPropagation();note('見本ではログアウトしません（ログインなしで見られます）');},true);
   /* もう片方の画面で入れ物が変わったら読み直す（園で送る→保護者の画面に届く） */
   var rt=null;window.addEventListener('storage',function(e){if(e.key!==KEY)return;clearTimeout(rt);rt=setTimeout(function(){location.reload();},300);});
   /* 見本の印（画面の右下） */
