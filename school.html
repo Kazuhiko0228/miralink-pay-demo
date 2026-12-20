@@ -1260,13 +1260,13 @@ function invModal(mk,id){
   r.extras=Array.isArray(r.extras)?r.extras:[];
   var m=modal('<h3>'+esc(kidName(k))+'　'+mLabel(mk)+'のご請求</h3><div class="muted">'+esc(k.name||'')+' 様・<span class="pill p-'+esc(r.status)+'">'+esc(r.status)+'</span>'+(r.payMethod?'（'+esc(r.payMethod)+'）':'')+'</div><div id="ib"></div>');
   function draw(){
-    var h='<div class="scroll"><table class="tbl lines" style="margin-top:10px"><thead><tr><th>項目</th><th class="r">単価</th><th class="r">数量</th><th class="r">金額</th>'+(edit?'<th></th>':'')+'</tr></thead><tbody>';
+    var h='<div class="scroll"><table class="tbl lines" style="margin-top:10px"><thead><tr><th>項目</th>'+(edit?'<th>区分</th>':'')+'<th class="r">単価</th><th class="r">数量</th><th class="r">金額</th>'+(edit?'<th></th>':'')+'</tr></thead><tbody>';
     r.extras.forEach(function(x,i){
-      var nt=(x.note?'<div class="how">'+esc(x.note)+'</div>':'')+(edit?'<div style="margin-top:4px">'+kbSelect('data-f="kubun" data-i="'+i+'" style="width:auto"',x.kubun,1)+'</div>':'');
-      h+=edit?'<tr><td><input data-f="name" data-i="'+i+'" value="'+esc(x.name)+'" aria-label="項目" style="width:100%">'+nt+'</td><td class="r"><input data-f="price" data-i="'+i+'" type="number" value="'+esc(x.price)+'" aria-label="単価" style="width:100px"></td><td class="r"><input data-f="qty" data-i="'+i+'" type="number" min="1" value="'+esc(x.qty||1)+'" aria-label="数量" style="width:64px"></td><td class="r num">'+yen((+x.price||0)*(+x.qty||1))+'</td><td><button class="btn sm" data-del="'+i+'" aria-label="この行を消す">×</button></td></tr>'
+      var nt=x.note?'<div class="how">'+esc(x.note)+'</div>':'';
+      h+=edit?'<tr><td><input data-f="name" data-i="'+i+'" value="'+esc(x.name)+'" aria-label="項目" style="width:100%">'+nt+'</td><td>'+kbSelect('data-f="kubun" data-i="'+i+'" style="width:auto"',x.kubun,1)+'</td><td class="r"><input data-f="price" data-i="'+i+'" type="number" value="'+esc(x.price)+'" aria-label="単価" style="width:100px"></td><td class="r"><input data-f="qty" data-i="'+i+'" type="number" min="1" value="'+esc(x.qty||1)+'" aria-label="数量" style="width:64px"></td><td class="r num">'+yen((+x.price||0)*(+x.qty||1))+'</td><td><button class="btn sm" data-del="'+i+'" aria-label="この行を消す">×</button></td></tr>'
         :'<tr><td>'+esc(x.name)+kbTag(x.kubun)+nt+'</td><td class="r num">'+yen(x.price)+'</td><td class="r">'+esc(x.qty||1)+'</td><td class="r num">'+yen((+x.price||0)*(+x.qty||1))+'</td></tr>';});
     if(+r.discount>0&&!edit)h+='<tr><td>'+esc(r.discountNote||'割引')+'</td><td></td><td></td><td class="r num">-'+yen(r.discount)+'</td></tr>';
-    h+='<tr><td colspan="3" class="r"><b>合計</b></td><td class="r num"><b>'+yen(totalOf(r))+'</b></td>'+(edit?'<td></td>':'')+'</tr></tbody></table></div>';
+    h+='<tr><td colspan="'+(edit?4:3)+'" class="r"><b>合計</b></td><td class="r num"><b>'+yen(totalOf(r))+'</b></td>'+(edit?'<td></td>':'')+'</tr></tbody></table></div>';
     if(edit){
       h+='<button class="btn sm" id="iadd" style="margin-top:6px">＋ 行を足す</button>'
         +'<div class="grid2" style="margin-top:6px"><div><label for="idn">割引の名目</label><input id="idn" value="'+esc(r.discountNote||'')+'" placeholder="例：きょうだい割" style="width:100%"></div>'
