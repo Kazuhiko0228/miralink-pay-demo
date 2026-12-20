@@ -842,7 +842,7 @@ function touenHTML(){
       +'<td>'+(r.come?'<span class="num">'+esc(r.come)+'</span>'+srcTag(r.comeSrc):'<span class="muted">—</span>')+'</td>'
       +'<td>'+(r.leave?'<span class="num">'+esc(r.leave)+'</span>'+srcTag(r.leaveSrc):'<span class="muted">—</span>')+'</td>'
       +(e.on?'<td class="r">'+(u?'<span class="num">'+u+'</span> 回 <span class="muted">'+yen(u*(+e.price||0))+'</span>':'<span class="muted">—</span>')+'</td>':'')
-      +'<td class="r"><button class="tmb" data-tm="'+esc(k.id)+'">'+(r.come||r.leave?'直す':'入れる')+(mks.length?'・印':'')+'</button>'+(fx?'<span class="fixed">直した跡</span>':'')+'</td></tr>';
+      +'<td class="r"><button class="tmb" data-tm="'+esc(k.id)+'">'+(r.come||r.leave||(r.marks&&Object.keys(r.marks).some(function(x){return r.marks[x];}))?'記録を直す':'記録する')+'</button>'+(fx?'<span class="fixed">直した跡</span>':'')+'</td></tr>';
   });
   h+='</tbody></table></div>';
   h+='<div class="muted" style="margin-top:10px">QR は玄関の端末で、先生 は先生が入れた・直した時刻です。'+(e.on?'延長は '+(e.amTo?esc(e.amTo)+' より前の登園と ':'')+esc(e.from)+' より後の降園を '+esc(e.step)+' 分ごとに数えます（「延長保育」で変えられます）。この回数が翌月の請求に入ります。':'延長保育の自動計算は止めています（「延長保育」で始められます）。')+'</div></div>';
