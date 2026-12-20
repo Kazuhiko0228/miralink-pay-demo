@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>特定商取引法に基づく表記（下書き） | Miralink Pay</title>
+<!-- ★下書き。<mark> のところは決まっていない。弁護士の確認と、安田さんの決定のあとに本文を確定し、
+     この注記・title の「（下書き）」・class="draft" の帯を外す。外すまで、本番の起動のときにログで知らせる（server/src/index.js） -->
+<style>
+body{margin:0;background:#F7F5FC;color:#302449;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:15px;line-height:1.85}
+main{max-width:760px;margin:0 auto;padding:24px 18px 60px}
+.draft{background:#FAEEDA;color:#6B3F08;border-radius:12px;padding:10px 16px;font-weight:700;font-size:13.5px}
+h1{font-size:23px;margin:22px 0 4px}h2{font-size:17px;margin:30px 0 6px;border-left:5px solid #5128C8;padding-left:10px}
+ul,ol{padding-left:1.5em;margin:6px 0}table{width:100%;border-collapse:collapse;background:#fff}
+th,td{border:1px solid #E6E0EF;padding:10px 12px;text-align:left;vertical-align:top;font-size:14px}th{width:32%;background:#F1EDF8}
+mark{background:#FFE9A8;color:inherit;padding:0 4px;border-radius:4px}a{color:#4320A8}
+nav{margin-top:36px;border-top:1px solid #E6E0EF;padding-top:14px;font-size:13px}nav a{margin-right:14px;white-space:nowrap}
+</style>
+</head>
+<body><main>
+<div class="draft">この文面は下書きです。まだ効力はありません。黄色のところは決まりしだい記入します。</div>
+<h1>特定商取引法に基づく表記</h1>
+<p>保育料などは、園が保護者に請求するものです。保育料などの販売者は各園で、下の表は、園が本サービスを使うときの表示です。<mark>【この分け方でよいか、園ごとの表示も要るかを、弁護士と Stripe に確認】</mark></p>
+<h2>本サービス（園のご利用）</h2>
+<table>
+<tr><th>販売事業者</th><td><mark>【運営会社名】</mark></td></tr>
+<tr><th>運営責任者</th><td><mark>【氏名】</mark></td></tr>
+<tr><th>所在地</th><td><mark>【住所】</mark></td></tr>
+<tr><th>電話番号</th><td><mark>【電話番号と受付時間】</mark></td></tr>
+<tr><th>メールアドレス</th><td><mark>【メールアドレス】</mark></td></tr>
+<tr><th>料金</th><td><mark>【利用料と手数料。税込みの額】</mark></td></tr>
+<tr><th>料金のほかにかかるもの</th><td>Stripe の決済手数料、インターネットの通信料、銀行振込のときの振込手数料</td></tr>
+<tr><th>支払い方法と時期</th><td>手数料は、カードでのお支払いごとに園の入金から差し引きます。利用料：<mark>【方法と時期】</mark></td></tr>
+<tr><th>使い始められる時期</th><td><mark>【申し込みから何日】</mark></td></tr>
+<tr><th>解約と返金</th><td><mark>【解約の方法と、返金するかどうか】</mark></td></tr>
+<tr><th>動作環境</th><td><mark>【確認したブラウザ】</mark></td></tr>
+</table>
+<h2>保育料など（保護者のお支払い）</h2>
+<table>
+<tr><th>販売者</th><td>ご請求元の園。園名・住所・電話番号は、請求書と領収書に表示します</td></tr>
+<tr><th>金額</th><td>お支払いのページの請求ごとに表示します</td></tr>
+<tr><th>支払い方法と時期</th><td>カード（支払期日に引き落とし）、または園の案内する方法</td></tr>
+<tr><th>取り消しと返金</th><td>園にお問い合わせください</td></tr>
+</table>
+<nav><a href="terms.html">利用規約</a><a href="privacy.html">プライバシーポリシー</a><a href="tokushoho.html">特定商取引法に基づく表記</a></nav>
+</main></body></html>

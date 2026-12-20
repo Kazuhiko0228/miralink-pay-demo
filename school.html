@@ -12,17 +12,18 @@
 (function(){
   /* 画面は同じ住所の API を呼ぶ（/state など）。見本はそれを横取りする */
   var API='';
-  var KEY='mpay_demo_v5';
+  var KEY='mpay_demo_v6';
   try{sessionStorage.removeItem('mpay_api');}catch(e){}
   var who=window.MPAY_DEMO_WHO; /* 'school' か 'parent' */
   /* 玄関の端末：カメラの代わりに押せるボタン（ご家庭ごと） */
   window.MPAY_DEMO_SCAN=[{label:'山田さん（ゆい・そら）',code:'MPQ1.1.1.demo'},{label:'佐藤さん',code:'MPQ1.1.3.demo'},{label:'鈴木さん',code:'MPQ1.1.4.demo'},{label:'高橋さん',code:'MPQ1.1.5.demo'},{label:'伊藤さん',code:'MPQ1.1.6.demo'}];
-  if(who==='school'){sessionStorage.setItem('mpay_t','demo');sessionStorage.setItem('mpay_me',JSON.stringify({user:{name:'園長 さくら'},tenant:{id:1,code:'demo',name:'ひまわり保育園',product:'pay'}}));}
+  if(who==='school'){sessionStorage.setItem('mpay_t','demo');sessionStorage.setItem('mpay_me',JSON.stringify({user:{id:1,name:'園長 さくら',role:'管理者'},tenant:{id:1,code:'demo',name:'ひまわり保育園',product:'pay'}}));}
   if(who==='parent'){sessionStorage.setItem('mpayp_t','demo');sessionStorage.setItem('mpayp_me',JSON.stringify({parent:{id:1,email:'yamada@example.jp',name:'山田 花子'},tenant:{id:1,code:'demo',name:'ひまわり保育園',product:'pay'}}));}
 
   function pad(n){return (n<10?'0':'')+n;}
   function jstNow(){return new Date(Date.now()+9*3600*1000);}
   function mk(d){return d.toISOString().slice(0,7);}
+  function nextMk(m){var y=+m.slice(0,4),mo=+m.slice(5,7)+1;if(mo>12){mo=1;y++;}return y+'-'+pad(mo);}
   function prevMk(m){var y=+m.slice(0,4),mo=+m.slice(5,7)-1;if(mo<1){mo=12;y--;}return y+'-'+pad(mo);}
   function seed(){
     var cur=mk(jstNow()),pm=prevMk(cur),ppm=prevMk(pm);
@@ -32,20 +33,34 @@
       {id:3,kind:'enrolled',name:'佐藤 一郎',child:'佐藤 けん',klass:'うさぎ組',email:'sato@example.jp'},
       {id:4,kind:'enrolled',name:'鈴木 みか',child:'鈴木 りこ',klass:'ひよこ組',email:''},
       {id:5,kind:'enrolled',name:'高橋 誠',child:'高橋 はると',klass:'きりん組',email:'takahashi@example.jp'},
-      {id:6,kind:'enrolled',name:'伊藤 さやか',child:'伊藤 めい',klass:'きりん組',email:'ito@example.jp'}
+      {id:6,kind:'enrolled',name:'伊藤 さやか',child:'伊藤 めい',klass:'きりん組',email:'ito@example.jp'},
+      /* 一時保育の子（2026-12-20）：毎月の集金はかけず、印を付けた日の分だけ請求する */
+      {id:7,kind:'enrolled',temp:true,name:'中村 あや',child:'中村 こう',klass:'一時保育',email:'nakamura@example.jp'}
     ];
     /* 先月の登降園：お迎えが遅れた日がある子 */
     var sheet={},late={1:['18:40'],3:['19:05','18:20','19:05'],5:['18:35'],6:[]};
-    [4,7,12,15,20].forEach(function(day,i){var d=pm+'-'+pad(day),rows={};
-      contacts.forEach(function(c){var lv='17:30',L=late[c.id];if(L&&L[i])lv=L[i];rows[c.id]={att:'●',come:'08:20',leave:lv,leaveSrc:'QR'};});
+    /* 見本の日は平日にする（土曜に全員来たことになると、土曜保育が全員にかかってしまう） */
+    var dow=function(n){return new Date(pm+'-'+pad(n)+'T00:00:00Z').getUTCDay();},wdays=[4,8,12,16,20].map(function(n){while(dow(n)===0||dow(n)===6)n++;return n;});
+    wdays.forEach(function(day,i){var d=pm+'-'+pad(day),rows={};
+      contacts.forEach(function(c){if(c.temp)return;var lv='17:30',L=late[c.id];if(L&&L[i])lv=L[i];rows[c.id]={att:'●',come:'08:20',leave:lv,leaveSrc:'QR'};});
+      /* 朝の延長：山田そらくんは早く来た日がある */
+      if(i<2)rows[2].come='07:05';
+      /* 一時保育：中村こうくんは2日来た（先生が印を付けた） */
+      if(i===1||i===3)rows[7]={att:'●',come:'09:00',leave:'16:00',comeSrc:'先生',leaveSrc:'先生',marks:{tmp:true}};
       sheet[d]={rows:rows};});
+    /* 土曜保育：先月の最初の土曜に佐藤けんくん・伊藤めいちゃんが来た */
+    var sat=1;while(new Date(pm+'-'+pad(sat)+'T00:00:00Z').getUTCDay()!==6)sat++;
+    /* 先月の最初の土曜は平日の見本の日（4・7・12…日）と重なることがあるので、重ならない土曜を選ぶ */
+    sheet[pm+'-'+pad(sat)]={rows:{3:{att:'●',come:'08:30',leave:'12:30',leaveSrc:'QR'},6:{att:'●',come:'08:30',leave:'12:30',leaveSrc:'QR'}}};
     /* 子どもごとの割り当て（kids）：給食費は高橋はるとくん（お弁当）にかけない・英語教室は申し込んだ子だけ・クリスマス会はきりん組だけ */
     var settings={schoolAddress:'沖縄県那覇市ひまわり町1-2-3',schoolTel:'098-000-0000',invoiceRegNo:'',bankName:'みらい銀行',bankBranch:'ひまわり支店',bankType:'普通',bankNo:'1234567',bankHolder:'シャ)ヒマワリホイクエン',
       shukin:{dueDay:27,bankShow:true,transferDays:7,items:[
-      {id:'a',name:'保育料',price:32000,every:'month'},{id:'b',name:'給食費',price:4500,every:'month',kids:['1','2','3','4','6']},
+      {id:'a',name:'保育料',price:32000,every:'month'},{id:'b',name:'給食費',price:5000,prices:[{from:'0000-00',price:4500},{from:nextMk(cur),price:5000}],every:'month',kids:['1','2','3','4','6']},
       {id:'c',name:'教材費',price:800,every:'month'},{id:'e',name:'英語教室',price:2000,every:'month',kids:['3','6']},
-      {id:'d',name:'クリスマス会',price:1500,every:'once',month:cur,kids:['5','6']}],
-      encho:{on:true,from:'18:00',step:30,price:200,cap:3000},
+      {id:'d',name:'クリスマス会',price:1500,every:'once',month:cur,kids:['5','6']},
+      {id:'tmp',name:'一時保育',price:3000,every:'use',count:'mark'},{id:'sat',name:'土曜保育',price:1000,every:'use',count:'sat'},
+      {id:'snk',name:'延長のおやつ',price:100,every:'use',count:'encho'}],
+      encho:{on:true,from:'18:00',amTo:'07:30',step:30,price:200,cap:3000},
       /* 前に確かめた振込名義（入金の確認で、SI に聞かずに当てる） */
       payers:{'スズキミカ':'id:4'}}};
     function inv(m,st,how){var r={plan:'',extras:[{name:'保育料',qty:1,price:32000},{name:'給食費',qty:1,price:4500},{name:'教材費',qty:1,price:800}],discount:0,discountNote:'',
@@ -97,10 +112,10 @@
   function route(method,path,body){
     var db=load(),q=path.split('?'),p=q[0],qs=q[1]||'';
     /* 園 */
-    if(p==='/auth/login')return [200,{token:'demo',user:{name:'園長 さくら'},tenant:{id:1,name:'ひまわり保育園',product:'pay'}}];
+    if(p==='/auth/login')return [200,{token:'demo',user:{id:1,name:'園長 さくら',role:'管理者'},tenant:{id:1,name:'ひまわり保育園',product:'pay'}}];
     if(p==='/state'&&method==='GET')return [200,{data:db.state}];
     if(p==='/state'&&method==='PUT'){var d=(body&&body.data)||{};Object.keys(d).forEach(function(k){db.state[k]=d[k];});save(db);return [200,{ok:true,skipped:[]}];}
-    if(p==='/tuition/status')return [200,{practice:false,account:{state:'有効',payouts:true},fee:{percent:0,yen:0}}];
+    if(p==='/tuition/status')return [200,{practice:false,account:{state:'有効',payouts:true},fee:{percent:0,yen:100}}];
     if(p==='/tuition/payments'){var m=(qs.match(/month=([\d-]+)/)||[])[1];
       var cards=[];var seen={};db.state.contacts.forEach(function(c){var cc=db.cards[c.email];if(cc&&!seen[c.email]){seen[c.email]=1;cards.push({childIds:famOf(db,c.id),brand:cc.brand,last4:cc.last4});}});
       return [200,{payments:db.payments.filter(function(x){return !m||x.month===m;}),cards:cards}];}
@@ -124,6 +139,8 @@
           res.push({i:r.i,key:k,confidence:same&&fit?'高':(same||fit?'中':'低'),amountFits:fit,
             reason:same?(fit?'名前と金額が一致':'名前が一致・金額は一部'):(fit?'名字と金額が一致（名は保護者と違う）':'名字だけ一致')});});});
       return [200,{ok:true,results:res}];}
+    if(p==='/bill-mails')return [200,{ready:true,mails:[]}];
+    if(p==='/staff'&&method==='GET')return [200,{staff:[{id:1,loginId:'sakura',name:'園長 さくら',role:'管理者',email:'',active:true,mustChange:false,lastLoginAt:null},{id:2,loginId:'tanpopo',name:'主任 たんぽぽ',role:'マネージャー',email:'',active:true,mustChange:false,lastLoginAt:null}]}];
     if(p==='/tuition/connect')return [200,{practice:true,state:'有効'}];
     if(p==='/tuition/connect/dashboard')return [200,{}];
     if(p==='/parents/invite'){var sent=[],sk=[];db.state.contacts.forEach(function(c){if(c.kind!=='enrolled')return;if(!c.email)sk.push({child:c.child,why:'メールアドレスが入っていません（紙で案内してください）'});else sent.push({child:c.child,email:c.email});});
@@ -155,8 +172,9 @@
     if(p==='/parent/qr')return [200,{code:'MPQ1.1.1.demo',children:fam.map(function(id){var c=db.state.contacts.filter(function(x){return String(x.id)===id;})[0];return {id:id,name:c?c.child:''};})}];
     if(p==='/parent/state'){var o={};Object.keys(db.state.invoices||{}).forEach(function(m){fam.forEach(function(id){var r=db.state.invoices[m][id];
         if(r&&(r.status==='送付済'||r.status==='入金済')){(o[m]=o[m]||{})[id]=r;}});});
-      /* 設定はサーバ（parent.js）と同じ線：振込先は bankShow のときだけ・集金の設定そのものは渡さない */
-      var st=db.state.settings||{},ps={schoolName:'ひまわり保育園',schoolAddress:st.schoolAddress||'',schoolTel:st.schoolTel||'',invoiceRegNo:st.invoiceRegNo||'',shukin:{dueDay:(st.shukin||{}).dueDay||27,transferDays:(st.shukin||{}).transferDays||7}};if(st.shukin&&st.shukin.bankShow===true)['bankName','bankBranch','bankType','bankNo','bankHolder'].forEach(function(k){if(st[k])ps[k]=st[k];});
+      /* 設定はサーバ（parent.js）と同じ線：振込先は bankShow で、カードの無いご家庭か引落不可があるときだけ・集金の設定そのものは渡さない */
+      var st=db.state.settings||{},ps={schoolName:'ひまわり保育園',schoolAddress:st.schoolAddress||'',schoolTel:st.schoolTel||'',invoiceRegNo:st.invoiceRegNo||'',shukin:{dueDay:(st.shukin||{}).dueDay||27,transferDays:(st.shukin||{}).transferDays||7}};var ngOpen=db.payments.some(function(x){return x.status==='失敗'&&x.childIds.some(function(c){var r=(db.state.invoices[x.month]||{})[c];return fam.indexOf(String(c))>-1&&r&&r.status==='送付済';});});
+      if(st.shukin&&st.shukin.bankShow===true&&(!db.cards[email]||ngOpen))['bankName','bankBranch','bankType','bankNo','bankHolder'].forEach(function(k){if(st[k])ps[k]=st[k];});
       return [200,{data:{contacts:db.state.contacts.filter(function(c){return fam.indexOf(String(c.id))>-1;}),invoices:o,settings:ps}}];}
     if(p==='/parent/tuition'&&method==='GET'){var card=db.cards[email],up={};
       Object.keys(db.state.invoices||{}).forEach(function(m){fam.forEach(function(id){var r=db.state.invoices[m][id];if(r&&r.status==='送付済'){var k=m+'|'+r.due;(up[k]=up[k]||{month:m,due:r.due,amount:0,childIds:[]});up[k].amount+=(+r.total||0)-(r.paidPart||[]).reduce(function(a,x){return a+(+x.amt||0);},0);up[k].childIds.push(id);}});});
@@ -233,6 +251,7 @@ button,input,select{font:inherit}
 .nav button:hover{background:var(--hovbg)}
 .nav button.on{background:var(--b,var(--selbg));color:var(--c,var(--main));font-weight:700;box-shadow:inset 0 0 0 1.5px var(--c,var(--main))}
 .side-foot{border-top:1px solid var(--line);padding:12px 18px;font-size:12px;color:var(--tx2)}
+.side-foot a,.legal a{color:var(--tx2);font-size:11.5px;white-space:nowrap}.legal{text-align:center;margin:12px 0 0;line-height:2}
 .side-foot button{background:none;border:0;color:var(--tx2);text-decoration:underline;cursor:pointer;padding:0;font-size:12px}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .topbar{background:var(--card);border-bottom:1px solid var(--line);padding:14px 26px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:20}
@@ -361,13 +380,138 @@ label{display:block;font-size:13px;font-weight:700;color:var(--tx2);margin:8px 0
 #qk .ask div{background:#fff;border-radius:24px;padding:24px;text-align:center}
 #qk .demo{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 @media(max-width:760px),(max-aspect-ratio:1/1){#qk{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);padding:14px;gap:12px}#qk .clock{font-size:40px}#qk .go{min-height:120px;font-size:22px}#qk .go svg{width:54px;height:54px}}
-@media(max-width:640px){.tbl .hide-s{display:none}}
+@media(max-width:640px){.tbl .hide-s{display:none}.stf thead{display:none}.stf,.stf tbody,.stf tr,.stf td{display:block}.stf tr{border-bottom:1px solid var(--line2);padding:10px 0}.stf td{border:0;padding:3px 4px}.stf td.r .row{justify-content:flex-start!important}}
 @media(prefers-reduced-motion:reduce){.toast,.sidebar{transition:none}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div class="toast" id="toast" role="status"></div>
+<script>
+/* 追加の料金の計算（園の画面 school.html と、テスト server/test/calc.test.js で同じものを使う）
+   2026-12-20 安田さん「複雑な機能にはしたくない。園が常に管理している追加の料金を把握して、必要かつ使いやすく」
+   集め方は3つだけ：
+     毎月（month）       … 給食費・教材費・布団のリース代など
+     1回だけ（once）     … 入園料・制服・行事・アルバムなど（どの月の請求に入れるか）
+     使った分（use）     … 1日の金額 × 使った日数。数える日は「先生が印を付けた日」「土曜に来た日」「延長した日」の3つ
+   延長保育は時間で数える（朝・夕方。何分ごと × 1回の金額。月の上限）。
+   ★使った分・延長保育は「前の月の分を、この月の請求に入れる」。金額と決まりは「何月の請求から」で切り替え、
+     前の月の請求は前の決まりのまま出る（あとで作り直しても同じ金額になる）。
+   ★ES5 で書く（古い iPad の Safari でも動かすため）。画面では window.MPCALC、テストでは require で読む */
+(function (root) {
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function hm(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  function addMonth(mk, d) { var y = +mk.slice(0, 4), m = +mk.slice(5, 7) + d; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return y + '-' + pad(m); }
+  function mNum(mk) { return +String(mk).slice(5, 7); }
+  function byFrom(a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; }
+  function yenTxt(n) { return '¥' + Number(n || 0).toLocaleString('ja-JP'); }
+
+  /* ── 金額の履歴 ── it.prices = [{from:'YYYY-MM', price}]。無ければ it.price のまま
+     ★はじめて変えるとき、それまでの金額を from:'0000-00' で残す（前の月の請求を作り直しても前の金額になる） */
+  function priceAt(it, mk) {
+    var p = +it.price || 0;
+    (Array.isArray(it.prices) ? it.prices.slice() : []).sort(byFrom).forEach(function (x) { if (x.from <= mk) p = +x.price || 0; });
+    return p;
+  }
+  function setPrice(it, price, from) {
+    var L = Array.isArray(it.prices) ? it.prices.filter(function (x) { return x.from !== from; }) : [{ from: '0000-00', price: +it.price || 0 }];
+    L.push({ from: from, price: price }); L.sort(byFrom); it.prices = L;
+    it.price = L[L.length - 1].price;   /* 一覧に出すのは、いちばん新しい金額 */
+    return it;
+  }
+
+  /* ── 延長保育の決まり ── e.hist = [{from, rule}]。無ければ e そのもの */
+  var RULE_KEYS = ['on', 'from', 'amTo', 'step', 'price', 'cap'];
+  function ruleOf(x) { var r = {}; RULE_KEYS.forEach(function (k) { r[k] = x[k]; }); r.on = !!r.on; r.step = Math.max(1, +r.step || 30); r.price = +r.price || 0; r.cap = +r.cap || 0; r.from = r.from || ''; r.amTo = r.amTo || ''; return r; }
+  function ruleAt(e, mk) {
+    var r = ruleOf(e || {});
+    (Array.isArray(e && e.hist) ? e.hist.slice() : []).sort(byFrom).forEach(function (x) { if (x.from <= mk && x.rule) r = ruleOf(x.rule); });
+    return r;
+  }
+  function setRule(e, rule, from) {
+    var L = Array.isArray(e.hist) ? e.hist.filter(function (x) { return x.from !== from; }) : [{ from: '0000-00', rule: ruleOf(e) }];
+    L.push({ from: from, rule: ruleOf(rule) }); L.sort(byFrom);
+    var out = ruleOf(L[L.length - 1].rule); out.hist = L;
+    return out;
+  }
+
+  /* 1日の延長の回数。夕方＝決まりの時刻より後の降園、朝＝決まりの時刻より前の登園。端数は切り上げ（1分でも1回） */
+  function enchoUnits(rule, row) {
+    var o = { am: 0, pm: 0 };
+    if (!rule || !rule.on || !row) return o;
+    var st = Math.max(1, +rule.step || 30), f = hm(rule.from), lv = hm(row.leave), a = hm(rule.amTo), cm = hm(row.come);
+    if (f != null && lv != null && lv > f) o.pm = Math.ceil((lv - f) / st);
+    if (a != null && cm != null && cm < a) o.am = Math.ceil((a - cm) / st);
+    return o;
+  }
+  function rowOf(sheet, day, id) { var d = sheet && sheet[day], r = d && d.rows && d.rows[String(id)]; return (r && typeof r === 'object') ? r : null; }
+  function daysOf(sheet, pm) { return Object.keys(sheet && typeof sheet === 'object' ? sheet : {}).filter(function (d) { return d.slice(0, 7) === pm; }).sort(); }
+
+  /* 1か月の延長（pm＝数える月、rule＝請求する月の決まり） */
+  function enchoMonth(rule, sheet, id, pm) {
+    var out = { days: [], am: 0, pm: 0, units: 0, raw: 0, amount: 0, capped: false };
+    if (!rule || !rule.on) return out;
+    daysOf(sheet, pm).forEach(function (d) {
+      var r = rowOf(sheet, d, id), u = enchoUnits(rule, r);
+      if (u.am + u.pm) { out.days.push({ date: d, am: u.am, pm: u.pm, come: r.come || '', leave: r.leave || '' }); out.am += u.am; out.pm += u.pm; }
+    });
+    out.units = out.am + out.pm; out.raw = out.units * rule.price; out.amount = out.raw;
+    if (rule.cap > 0 && out.raw > rule.cap) { out.amount = rule.cap; out.capped = true; }
+    return out;
+  }
+
+  /* 使った分の項目：数える日 */
+  var COUNT = { mark: '先生が印を付けた日', sat: '土曜に来た日', encho: '延長した日' };
+  function useDays(it, sheet, id, pm, rule) {
+    return daysOf(sheet, pm).filter(function (d) {
+      var r = rowOf(sheet, d, id); if (!r) return false;
+      if (it.count === 'sat') return !!r.come && new Date(d + 'T00:00:00Z').getUTCDay() === 6;
+      if (it.count === 'encho') { var u = enchoUnits(rule, r); return u.am + u.pm > 0; }
+      return !!(r.marks && r.marks[it.id]);
+    });
+  }
+
+  /* この子にかかるか。選んだ子があればその子だけ。無ければ在園の子（一時保育の子は除く）。
+     ★使った分の項目は、一時保育の子にもかかる（使った日が無ければ行は出ない） */
+  function itemFor(it, k) {
+    if (Array.isArray(it.kids)) return it.kids.indexOf(String(k.id)) > -1;
+    return it.every === 'use' ? true : !k.temp;
+  }
+
+  function dayList(days) { return days.map(function (d) { return +d.slice(8, 10); }).join('・') + '日'; }
+
+  /* 請求を作るときの行。1行ごとに note（計算のもと）を付ける。★qty × price ＝ 金額になるようにする（上限で止めたときは 1 × 上限） */
+  function linesFor(k, mk, c, sheet) {
+    var ex = [], pm = addMonth(mk, -1), rule = ruleAt(c.encho || {}, mk);
+    (c.items || []).forEach(function (it) {
+      if (!it || !it.name || !itemFor(it, k)) return;
+      var p = priceAt(it, mk); if (!p) return;
+      if (it.every === 'use') {
+        var ds = useDays(it, sheet, k.id, pm, rule); if (!ds.length) return;
+        ex.push({ name: it.name + '（' + mNum(pm) + '月）', qty: ds.length, price: p, note: (COUNT[it.count] || COUNT.mark) + '：' + dayList(ds) });
+        return;
+      }
+      if (it.every === 'once' && it.month !== mk) return;
+      ex.push({ name: it.name, qty: 1, price: p });
+    });
+    if (rule.on) {
+      var e = enchoMonth(rule, sheet, k.id, pm);
+      if (e.amount > 0) {
+        var how = (rule.amTo ? [e.am ? '朝 ' + e.am + '回' : '', e.pm ? '夕方 ' + e.pm + '回' : ''].filter(Boolean).join('・') : e.units + '回') + '（' + rule.step + '分ごと・1回 ' + yenTxt(rule.price) + '）・' + e.days.length + '日';
+        ex.push(e.capped
+          ? { name: '延長保育（' + mNum(pm) + '月）', qty: 1, price: e.amount, note: how + '。' + yenTxt(e.raw) + ' を月の上限 ' + yenTxt(rule.cap) + ' にしました' }
+          : { name: '延長保育（' + mNum(pm) + '月）', qty: e.units, price: rule.price, note: how });
+      }
+    }
+    return ex;
+  }
+
+  var API = { hm: hm, addMonth: addMonth, priceAt: priceAt, setPrice: setPrice, ruleAt: ruleAt, setRule: setRule, ruleOf: ruleOf,
+    enchoUnits: enchoUnits, enchoMonth: enchoMonth, useDays: useDays, itemFor: itemFor, linesFor: linesFor, COUNT: COUNT };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.MPCALC = API;
+})(this);
+
+</script>
 <script>
 (function(){
 /* 画面とサーバは同じ住所から出す（Miralink とは別のサービス・2026-12-18 安田さん「独立させて」） */
@@ -395,7 +539,7 @@ function addMonth(mk,d){var y=+mk.slice(0,4),m=+mk.slice(5,7)+d;while(m>12){m-=1
 function mLabel(mk){return (+mk.slice(0,4))+'年'+(+mk.slice(5,7))+'月';}
 function md(d){var m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[2])+"月"+(+m[3])+"日":"";}
 function toast(t){var el=$('#toast');el.textContent=t;el.className='toast on';clearTimeout(toast.h);toast.h=setTimeout(function(){el.className='toast';},2400);}
-function logout(){S.t='';S.me=null;sessionStorage.removeItem('mpay_t');sessionStorage.removeItem('mpay_me');render();}
+function logout(){S.t='';S.me=null;S.staff=null;S.staffErr='';S.mails=null;sessionStorage.removeItem('mpay_t');sessionStorage.removeItem('mpay_me');render();}
 
 /* ── 入れ物 ── */
 function contacts(){var c=S.data.contacts;return Array.isArray(c)?c:[];}
@@ -408,11 +552,14 @@ function cfg(){var c=SET().shukin||{};return {items:Array.isArray(c.items)?c.ite
   /* 振込先を保護者のお支払いページに出すか。★これも cfg() に入れておかないと、集金の種類を保存したときに消えて振込先が保護者から見えなくなる */
   bankShow:c.bankShow===true,
   /* 引落不可のとき、保護者に出す振込の期限（引落不可になった日から何日）。★これも cfg() に入れないと集金の種類の保存で消える */
-  transferDays:Math.min(60,Math.max(1,+c.transferDays||7))};}
+  transferDays:Math.min(60,Math.max(1,+c.transferDays||7)),
+  /* 発行したとき保護者にメールで知らせるか（既定は知らせる）。★これも cfg() に入れないと集金の種類の保存で消える */
+  billMail:c.billMail!==false};}
 /* 集金の項目がこの子にかかるか（2026-12-18 安田さん「最低限の2点も作って」）。
    it.kids が無い項目は全員。ある項目は、そこに番号のある子だけ（保育料を年齢で分ける・給食費がかからない子など） */
-function itemFor(it,k){return !Array.isArray(it.kids)||it.kids.indexOf(String(k.id))>-1;}
-function itemWho(it){if(!Array.isArray(it.kids))return '全員';var n=kids().filter(function(k){return itemFor(it,k);}).length;return n+'人';}
+/* 2026-12-20 から計算は calc.js（テストと同じもの）。一時保育の子には、選んだときだけ毎月・1回だけの項目がかかる */
+function itemFor(it,k){return MPCALC.itemFor(it,k);}
+function itemWho(it){if(!Array.isArray(it.kids))return it.every==='use'?'使った子':'全員';var n=kids().filter(function(k){return itemFor(it,k);}).length;return n+'人';}
 function invAll(){var v=S.data.invoices;return (v&&typeof v==='object'&&!Array.isArray(v))?v:{};}
 function invOf(mk,id){var m=invAll()[mk];return (m&&typeof m==='object'&&!Array.isArray(m)&&Object.prototype.hasOwnProperty.call(m,String(id)))?m[String(id)]:null;}
 /* ごきょうだいの見分け方は本体（index.html famKey・サーバ parent.js familyIds）と同じ：同じメール＋保護者の名字 */
@@ -434,7 +581,7 @@ function save(key,val){
   var o={};o[key]=val;
   return call('PUT','/state',{data:o}).then(function(j){
     if(j.skipped&&j.skipped.indexOf(key)>-1)throw new Error('この項目を保存する権限がありません（園長・マネージャーにご依頼ください）');
-    S.data[key]=val;});
+    S.data[key]=val;S.lastMail=key==='invoices'?(j.billMail||null):null;});
 }
 function saveInv(mk,id,row){
   return load().then(function(){var all=invAll();all[mk]=all[mk]&&typeof all[mk]==='object'?all[mk]:{};
@@ -447,33 +594,40 @@ function saveCfg(next){
 
 /* ── 延長保育：帰った時刻から数える（前の月の分を、この月の請求に入れる） ── */
 function hm(t){var m=String(t||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null;}
-function enchoFor(id,mk){
-  var e=cfg().encho,sh=S.data['rec_登園シート'],from=hm(e.from),step=Math.max(1,+e.step||30),price=+e.price||0,out=[];
-  if(!sh||typeof sh!=='object'||from==null)return {days:out,units:0,amount:0};
-  Object.keys(sh).sort().forEach(function(d){
-    if(d.slice(0,7)!==mk)return;var rows=sh[d]&&sh[d].rows;var r=rows&&rows[String(id)];if(!r)return;
-    var lv=hm(r.leave);if(lv==null||lv<=from)return;
-    var u=Math.ceil((lv-from)/step);out.push({date:d,leave:r.leave,units:u});
-  });
-  var units=out.reduce(function(a,x){return a+x.units;},0),amount=units*price;
-  if(+e.cap>0&&amount>+e.cap)amount=+e.cap;
-  return {days:out,units:units,amount:amount};
-}
+/* mk＝数える月。決まりは「請求する月（mk の翌月）」のもの（何月の請求から変えたかで切り替わる） */
+function enchoFor(id,mk){return MPCALC.enchoMonth(MPCALC.ruleAt(cfg().encho,addMonth(mk,1)),S.data[TK],id,mk);}
 
 /* ── カード払いの状態 ── */
 function loadTui(){
   return Promise.all([call('GET','/tuition/status').catch(function(){return null;}),
-    call('GET','/tuition/payments?month='+S.month).catch(function(){return null;})]).then(function(a){S.tui=a[0];S.pays=a[1];});
+    isMgr()?call('GET','/tuition/payments?month='+S.month).catch(function(){return null;}):null,loadMails()]).then(function(a){S.tui=a[0];S.pays=a[1];});
 }
+/* ── 請求のお知らせメール（発行するとサーバが送る。ここは結果を見せるだけ） ── */
+function loadMails(){if(!isMgr()){S.mails=null;return Promise.resolve();}
+  var mk=S.month;return call('GET','/bill-mails?month='+mk).then(function(j){if(S.month===mk)S.mails=j;},function(){S.mails=null;});}
+function mailToast(n){var m=S.lastMail;return n+'件を発行しました'+(m&&m.queued?'（お知らせメール '+m.queued+'通）':m&&m.off?'（お知らせメールは送らない設定です）':'');}
+/* 発行のあと：メールは答えのあとに送られるので、少し待って結果を読み直す */
+function mailLater(){if(!S.lastMail||!S.lastMail.queued)return;setTimeout(function(){loadMails().then(function(){if(S.t&&S.tab==='bill'&&!document.querySelector('.modal-bg'))render();});},2500);}
+function mailHTML(mk){
+  var L=((S.mails&&S.mails.mails)||[]).filter(function(x){var r=invOf(mk,x.childId);return r&&r.status==='送付済';});
+  var nm=function(st){return L.filter(function(x){return x.status===st;}).map(function(x){return kidName(kidById(x.childId));});};
+  var ng=nm('失敗'),no=nm('宛先なし');if(!ng.length&&!no.length)return '';
+  return '<div class="warnbox"><b>お知らせメールが届いていないご家庭があります</b>'
+    +(ng.length?'<div>送れませんでした：'+esc(ng.join('・'))+'</div>':'')
+    +(no.length?'<div>お支払いページのアカウントがありません：'+esc(no.join('・'))+'（「園児と家族」から案内を送ってください）</div>':'')
+    +'<button class="btn sm" id="mailRe" style="margin-top:8px">もう一度送る</button></div>';}
 function cardOf(id){var c=(S.pays&&S.pays.cards)||[];for(var i=0;i<c.length;i++){if((c[i].childIds||[]).map(String).indexOf(String(id))>-1)return c[i];}return null;}
 function payOf(mk,id){var p=(S.pays&&S.pays.payments)||[],hit=null;p.forEach(function(x){if(!hit&&x.kind==='請求書'&&x.month===mk&&(x.childIds||[]).map(String).indexOf(String(id))>-1&&x.status!=='取消')hit=x;});return hit;}
-/* カードで落ちた請求は、園の画面を開いたときに「入金済（カード）」にする（本体の画面と同じ考え方） */
+/* サーバの日時（UTC）を日本の日付・時刻に */
+function jstOf(v){var d=new Date(v||'');return isNaN(d)?'':new Date(d.getTime()+9*3600e3).toISOString().slice(0,16).replace('T',' ');}
+/* カードで落ちた請求は「入金済（カード）」にする。サーバも重ねて返すので、ふだんはここで変えるものは無い。
+   ★入金日は引き落とした日（以前は園が画面を開いた日になっていた） */
 function adoptCardPaid(){
   var mk=S.month,changed=[];
   kids().forEach(function(c){var r=invOf(mk,c.id),p=payOf(mk,c.id);
     if(r&&r.status==='送付済'&&p&&p.status==='支払済')changed.push(c.id);});
   if(!changed.length)return Promise.resolve();
-  return load().then(function(){var all=invAll();changed.forEach(function(id){var r=all[mk]&&all[mk][String(id)];if(r&&r.status==='送付済'){r.status='入金済';r.paidAt=today();r.payMethod='カード';}});
+  return load().then(function(){var all=invAll();changed.forEach(function(id){var r=all[mk]&&all[mk][String(id)];if(r&&r.status==='送付済'){r.status='入金済';var pd=payOf(mk,id);r.paidAt=jstOf(pd&&pd.paidAt).slice(0,10)||today();r.payMethod='カード';}});
     return save('invoices',all);});
 }
 
@@ -487,34 +641,47 @@ var ICON={
   encho:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
   nyukin:'<circle cx="11" cy="11" r="7.5"/><path d="M8 7.5l3 4 3-4M8.5 11.5h5M8.5 14h5M11 11.5V16"/><path d="M16 18l2 2 3.5-4"/>',
   year:'<path d="M4 20V10M10 20V5M16 20v-8M21 20H3"/>',
+  staff:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6.5 7-6.5s7 2.9 7 6.5"/>',
   card:'<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/>'
 };
-var TABS=[['bill','集金','#5128C8','#EEE7FB'],['nyukin','入金の確認','#8A5A00','#FBF1DD'],['touen','登園・降園','#0B5F8F','#E3F1F9'],['kids','園児と家族','#5365EC','#ECEEFE'],['items','集金の種類','#CA3589','#FBEAF3'],['encho','延長保育','#286653','#E6F2EE'],['year','年間のまとめ','#3D5A80','#E5ECF5'],['card','カード払い','#227B7A','#E3F3F2']];
+var TABS=[['bill','集金','#5128C8','#EEE7FB'],['nyukin','入金の確認','#8A5A00','#FBF1DD'],['touen','登園・降園','#0B5F8F','#E3F1F9'],['kids','園児と家族','#5365EC','#ECEEFE'],['items','集金の種類','#CA3589','#FBEAF3'],['encho','延長保育','#286653','#E6F2EE'],['year','年間のまとめ','#3D5A80','#E5ECF5'],['card','カード払い','#227B7A','#E3F3F2'],['staff','職員','#7A4B2A','#F6ECE3']];
+/* 請求・入金は管理者とマネージャーだけが見られる（サーバの権限と同じ）。一般の職員には登園・降園だけを出す。
+   以前は請求の画面も出ていて、中身を読めないのに「¥0」「未作成」と見えていた */
+function isMgr(){var r=S.me&&S.me.user&&S.me.user.role;return r==='管理者'||r==='マネージャー';}
+/* 職員のアカウントは管理者だけ */
+function isAdmin(){return !!(S.me&&S.me.user&&S.me.user.role==='管理者');}
+function tabsOf(){return isMgr()?TABS.filter(function(x){return x[0]!=='staff'||isAdmin();}):TABS.filter(function(x){return x[0]==='touen';});}
 function svg(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[k]+'</svg>';}
 function render(){
   var app=$('#app');
   if(!S.t){app.innerHTML=loginHTML();wireLogin();return;}
-  var me=S.me||{},t=me.tenant||{},cur=TABS.filter(function(x){return x[0]===S.tab;})[0];
+  if(mustChange()){app.innerHTML=firstPwHTML();wireFirstPw();return;}
+  var me=S.me||{},t=me.tenant||{},tabs=tabsOf(),cur=tabs.filter(function(x){return x[0]===S.tab;})[0];
+  if(!cur){cur=tabs[0];S.tab=cur[0];}
   app.innerHTML='<div class="shell" id="shell"><aside class="sidebar"><div class="brand"><img src="img/logo_miralink.png" alt="Miralink"><span class="prod">Pay・集金</span>'
     +'<div class="sch">'+esc(t.name||'')+'</div></div><nav class="nav" aria-label="メニュー">'
-    +TABS.map(function(x){return '<button data-tab="'+x[0]+'" style="--c:'+x[2]+';--b:'+x[3]+'" class="'+(S.tab===x[0]?'on':'')+'"'+(S.tab===x[0]?' aria-current="page"':'')+'>'+svg(x[0])+x[1]+'</button>';}).join('')
-    +'</nav><div class="side-foot">'+esc((me.user&&me.user.name)||'')+' としてログイン中<br><button id="out">ログアウト</button></div></aside><div class="scrim" id="scrim"></div>'
+    +tabs.map(function(x){return '<button data-tab="'+x[0]+'" style="--c:'+x[2]+';--b:'+x[3]+'" class="'+(S.tab===x[0]?'on':'')+'"'+(S.tab===x[0]?' aria-current="page"':'')+'>'+svg(x[0])+x[1]+'</button>';}).join('')
+    +'</nav><div class="side-foot">'+esc((me.user&&me.user.name)||'')+' としてログイン中<br><button id="pwGo">パスワードを変える</button>　<button id="out">ログアウト</button><div style="margin-top:6px">'+LEGAL+'</div></div></aside><div class="scrim" id="scrim"></div>'
     +'<div class="main"><div class="topbar"><button id="navToggle" aria-label="メニューの開け閉め"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>'
-    +'<h1>'+cur[1]+'</h1><span class="sp"></span>'+bellHTML()+'</div><div class="content" id="main">'
-    +({bill:billHTML,nyukin:nyukinHTML,touen:touenHTML,kids:kidsHTML,items:itemsHTML,encho:enchoHTML,year:yearHTML,card:cardHTML}[S.tab])()+'</div></div></div>';
+    +'<h1>'+cur[1]+'</h1><span class="sp"></span>'+(isMgr()?bellHTML():'')+'</div><div class="content" id="main">'
+    +({bill:billHTML,nyukin:nyukinHTML,touen:touenHTML,kids:kidsHTML,items:itemsHTML,encho:enchoHTML,year:yearHTML,card:cardHTML,staff:staffHTML}[S.tab])()+'</div></div></div>';
   $('#out').onclick=logout;
+  $('#pwGo').onclick=pwModal;
   wireBell();
   $('#navToggle').onclick=function(){$('#shell').classList.toggle('open');};
   $('#scrim').onclick=function(){$('#shell').classList.remove('open');};
   [].forEach.call(document.querySelectorAll('[data-tab]'),function(b){b.onclick=function(){S.tab=b.getAttribute('data-tab');render();window.scrollTo(0,0);};});
-  ({bill:wireBill,nyukin:wireNyukin,touen:wireTouen,kids:wireKids,items:wireItems,encho:wireEncho,year:wireYear,card:wireCard}[S.tab])();
+  ({bill:wireBill,nyukin:wireNyukin,touen:wireTouen,kids:wireKids,items:wireItems,encho:wireEncho,year:wireYear,card:wireCard,staff:wireStaff}[S.tab])();
 }
+var LEGAL='<a href="terms.html" target="_blank" rel="noopener">利用規約</a>　<a href="privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a>　<a href="tokushoho.html" target="_blank" rel="noopener">特定商取引法に基づく表記</a>';
 function loginHTML(){
   return '<div class="login-bg"><div class="login"><img src="img/logo_miralink.png" alt="Miralink"><div class="prod">Pay・集金</div><p class="muted" style="text-align:center;margin-top:0">園の集金の画面です。運営からお渡ししたログインIDとパスワードで入ってください。</p>'
     +'<form id="lf"><label for="lid">ログインID</label><input id="lid" autocomplete="username" style="width:100%">'
     +'<label for="lpw">パスワード</label><input id="lpw" type="password" autocomplete="current-password" style="width:100%">'
     +'<div id="lsch"></div><div id="lmsg" class="muted" style="color:var(--red-t);min-height:20px;margin-top:8px"></div>'
-    +'<button class="btn pri" style="width:100%;margin-top:6px">ログイン</button></form></div></div>';
+    +'<button class="btn pri" style="width:100%;margin-top:6px">ログイン</button></form>'
+    +'<p class="muted" style="text-align:center;margin-bottom:0">パスワードを忘れたときは、園の管理者の方にご連絡ください。管理者の方は運営にご連絡ください。</p>'
+    +'<p class="legal">'+LEGAL+'</p></div></div>';
 }
 function wireLogin(){
   var tid=null;
@@ -533,6 +700,49 @@ function wireLogin(){
       }).catch(function(){$('#lmsg').textContent='つながりませんでした。時間をおいてお試しください。';});
   };
 }
+
+/* ── 自分のパスワードを変える（2026-12-19）。サーバは POST /auth/password。
+   ★変えると前の札は通らないので、返ってきた新しい札に必ず差し替える（ほかの端末はログアウトになる）。
+   運営からお渡しした最初のパスワードのまま（mustChange）の人は、変えるまで先に進めない */
+function mustChange(){return !!(S.me&&S.me.user&&S.me.user.mustChange);}
+function pwFormHTML(first){
+  return '<form id="pwf"><input type="text" autocomplete="username" value="'+esc((S.me&&S.me.user&&S.me.user.loginId)||'')+'" readonly hidden>'
+    +'<label for="pwc">'+(first?'お渡しした最初のパスワード':'いまのパスワード')+'</label><input id="pwc" type="password" autocomplete="current-password" style="width:100%">'
+    +'<label for="pwn">新しいパスワード（8文字以上）</label><input id="pwn" type="password" autocomplete="new-password" style="width:100%">'
+    +'<label for="pwn2">新しいパスワードをもう一度</label><input id="pwn2" type="password" autocomplete="new-password" style="width:100%">'
+    +'<div id="pwm" role="alert" class="muted" style="color:var(--red-t);min-height:20px;margin-top:8px"></div>';
+}
+function wirePwForm(box,done){
+  var f=box.querySelector('#pwf'),msg=box.querySelector('#pwm');
+  f.onsubmit=function(ev){ev.preventDefault();
+    var c=box.querySelector('#pwc').value,n=box.querySelector('#pwn').value,b=box.querySelector('#pws');msg.textContent='';
+    if(!c){msg.textContent='いまのパスワードを入れてください';return;}
+    if(n.length<8){msg.textContent='新しいパスワードは8文字以上にしてください';return;}
+    if(n!==box.querySelector('#pwn2').value){msg.textContent='2つの新しいパスワードが違います';return;}
+    b.disabled=true;
+    call('POST','/auth/password',{current:c,next:n}).then(function(j){
+      S.t=j.token;if(S.me&&S.me.user)S.me.user.mustChange=false;
+      sessionStorage.setItem('mpay_t',S.t);sessionStorage.setItem('mpay_me',JSON.stringify(S.me));
+      done();toast('パスワードを変えました');
+    }).catch(function(e){
+      if(!S.t){done();toast(e.message);return;}
+      b.disabled=false;msg.textContent=e.status?e.message:'つながりませんでした。時間をおいてお試しください。';});
+  };
+}
+function pwModal(){
+  var m=modal('<h3>パスワードを変える</h3><p class="muted" style="margin-top:0">変えると、ほかの端末ではログアウトになります。新しいパスワードで入り直してください。</p>'+pwFormHTML(false)
+    +'<div class="row" style="margin-top:6px"><span class="sp"></span><button type="button" class="btn" id="pwx">やめる</button><button class="btn pri" id="pws">変える</button></div></form>');
+  m.querySelector('#pwx').onclick=function(){m.remove();};
+  wirePwForm(m,function(){m.remove();});
+  m.querySelector('#pwc').focus();
+}
+function firstPwHTML(){
+  return '<div class="login-bg"><div class="login"><img src="img/logo_miralink.png" alt="Miralink"><div class="prod">Pay・集金</div>'
+    +'<h3 style="text-align:center">はじめにパスワードを変えてください</h3><p class="muted" style="text-align:center;margin-top:0">お渡ししたパスワードは最初の1回だけのものです。ご自身で決めたものに変えると、集金の画面に進みます。</p>'
+    +pwFormHTML(true)+'<button class="btn pri" id="pws" style="width:100%;margin-top:6px">変えて進む</button></form>'
+    +'<button class="btn" id="out" style="width:100%;margin-top:10px">ログアウト</button></div></div>';
+}
+function wireFirstPw(){$('#out').onclick=logout;wirePwForm($('#app'),function(){if(S.t)start();});}
 
 /* ══ 登園・降園（2026-12-18 安田さん「登園、降園は確実に必要。QRでできる機能」）══════════
    延長保育料は降園の時刻から出すので、時刻を入れる方法が無いと毎月0円になっていた。
@@ -563,14 +773,14 @@ function fixLog(r,what,from,to,why){
   if(r.fixLog.length>40)r.fixLog=r.fixLog.slice(-40);
 }
 /* その日の延長の単位（集金の延長保育と同じ数え方） */
-function enchoDay(r){
-  var e=cfg().encho,from=hm(e.from),lv=hm(r&&r.leave);
-  if(!e.on||from==null||lv==null||lv<=from)return 0;
-  return Math.ceil((lv-from)/Math.max(1,+e.step||30));
-}
+function enchoDay(r,day){var u=MPCALC.enchoUnits(nowRule(day),r);return u.am+u.pm;}
+/* その日の延長に使う決まり（その日の分は翌月の請求に入る） */
+function nowRule(day){return MPCALC.ruleAt(cfg().encho,addMonth(String(day||today()).slice(0,7),1));}
+/* 使った分の項目のうち、先生が印を付けるもの（一時保育など） */
+function markItems(){return cfg().items.filter(function(it){return it.every==='use'&&(it.count||'mark')==='mark';});}
 function srcTag(src){if(!src)return '';return '<span class="src'+(src==='QR'?'':' t')+'">'+esc(src==='QR'?'QR':'先生')+'</span>';}
 function touenHTML(){
-  var day=S.day||today(),list=kids(),e=cfg().encho,isToday=day===today();
+  var day=S.day||today(),list=kids(),e=nowRule(day),isToday=day===today(),mks=markItems();
   var come=0,left=0,stay=0;
   list.forEach(function(k){var r=rowOf(day,k.id);if(r&&r.come){come++;if(r.leave)left++;else stay++;}});
   var dl=(+day.slice(5,7))+'月'+(+day.slice(8,10))+'日（'+'日月火水木金土'.charAt(new Date(day+'T00:00:00Z').getUTCDay())+'）';
@@ -582,15 +792,16 @@ function touenHTML(){
   if(!list.length){h+='<div class="empty">在園のお子さまがいません。「園児と家族」で足してください。</div></div>';return h;}
   h+='<div class="scroll"><table class="tbl"><thead><tr><th>お子さま</th><th class="hide-s">クラス</th><th>登園</th><th>降園</th>'+(e.on?'<th class="r">延長</th>':'')+'<th></th></tr></thead><tbody>';
   list.forEach(function(k){
-    var r=rowOf(day,k.id)||{},u=enchoDay(r),fx=Array.isArray(r.fixLog)&&r.fixLog.length;
-    h+='<tr><td><b>'+esc(kidName(k))+'</b></td><td class="hide-s">'+esc(k.klass||'')+'</td>'
+    var r=rowOf(day,k.id)||{},u=enchoDay(r,day),fx=Array.isArray(r.fixLog)&&r.fixLog.length;
+    var mk=mks.filter(function(it){return r.marks&&r.marks[it.id];}).map(function(it){return '<span class="src t">'+esc(it.name)+'</span>';}).join('');
+    h+='<tr><td><b>'+esc(kidName(k))+'</b>'+(k.temp?'<span class="src t">一時保育の子</span>':'')+(mk?'<div>'+mk+'</div>':'')+'</td><td class="hide-s">'+esc(k.klass||'')+'</td>'
       +'<td>'+(r.come?'<span class="num">'+esc(r.come)+'</span>'+srcTag(r.comeSrc):'<span class="muted">—</span>')+'</td>'
       +'<td>'+(r.leave?'<span class="num">'+esc(r.leave)+'</span>'+srcTag(r.leaveSrc):'<span class="muted">—</span>')+'</td>'
       +(e.on?'<td class="r">'+(u?'<span class="num">'+u+'</span> 回 <span class="muted">'+yen(u*(+e.price||0))+'</span>':'<span class="muted">—</span>')+'</td>':'')
-      +'<td class="r"><button class="tmb" data-tm="'+esc(k.id)+'">'+(r.come||r.leave?'直す':'入れる')+'</button>'+(fx?'<span class="fixed">直した跡</span>':'')+'</td></tr>';
+      +'<td class="r"><button class="tmb" data-tm="'+esc(k.id)+'">'+(r.come||r.leave?'直す':'入れる')+(mks.length?'・印':'')+'</button>'+(fx?'<span class="fixed">直した跡</span>':'')+'</td></tr>';
   });
   h+='</tbody></table></div>';
-  h+='<div class="muted" style="margin-top:10px">QR は玄関の端末で、先生 は先生が入れた・直した時刻です。'+(e.on?'延長は '+esc(e.from)+' より後の降園を '+esc(e.step)+' 分ごとに数えます（「延長保育」で変えられます）。この回数が翌月の請求に入ります。':'延長保育の自動計算は止めています（「延長保育」で始められます）。')+'</div></div>';
+  h+='<div class="muted" style="margin-top:10px">QR は玄関の端末で、先生 は先生が入れた・直した時刻です。'+(e.on?'延長は '+(e.amTo?esc(e.amTo)+' より前の登園と ':'')+esc(e.from)+' より後の降園を '+esc(e.step)+' 分ごとに数えます（「延長保育」で変えられます）。この回数が翌月の請求に入ります。':'延長保育の自動計算は止めています（「延長保育」で始められます）。')+'</div></div>';
   return h;
 }
 function addDay(day,n){var d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
@@ -604,6 +815,8 @@ function timeModal(id){
   var m=modal('<h3>'+esc(kidName(k))+'　登園・降園の時刻</h3><div class="muted">'+esc(day)+'。直したことは下の「直した跡」に残り、消えません（延長保育料のもとになるため）。</div>'
     +'<div class="grid2" style="margin-top:10px"><div><label for="tmc">登園</label><input type="time" id="tmc" value="'+esc(hm2(v.come))+'" style="width:100%"></div>'
     +'<div><label for="tml">降園</label><input type="time" id="tml" value="'+esc(hm2(v.leave))+'" style="width:100%"></div></div>'
+    +(markItems().length?'<div style="margin-top:10px;font-weight:700;font-size:13px">この日に使ったもの（翌月の請求に「1日の金額×日数」で入ります）</div><div class="kpicks">'
+      +markItems().map(function(it){return '<label class="kpick"><input type="checkbox" data-mk="'+esc(it.id)+'"'+(v.marks&&v.marks[it.id]?' checked':'')+'> '+esc(it.name)+'（1日 '+yen(MPCALC.priceAt(it,addMonth(day.slice(0,7),1)))+'）</label>';}).join('')+'</div>':'')
     +'<label for="tmw">直した理由（任意）</label><input id="tmw" maxlength="100" placeholder="例：QR を忘れた・お迎えの時刻を電話で確認" style="width:100%">'
     +'<div style="margin-top:14px;font-weight:700;font-size:13px">直した跡</div>'
     +(log.length?'<div class="tmlog">'+log.map(function(x){return '<div><span class="muted">'+esc(x.at||'')+'　'+esc(x.by||'')+'</span><br><b>'+esc(x.w||'')+'</b>　'+(x.f?'<s>'+esc(x.f)+'</s> → ':'')+esc(x.t||'（空欄）')+(x.why?'<div class="muted">理由：'+esc(x.why)+'</div>':'')+'</div>';}).join('')+'</div>':'<div class="muted">まだありません</div>')
@@ -619,6 +832,10 @@ function timeModal(id){
       var r=rows[String(id)]&&typeof rows[String(id)]==='object'?rows[String(id)]:{att:''},oc=hm2(r.come),ol=hm2(r.leave);
       if(nc!==oc){fixLog(r,'登園時刻',oc,nc,why);if(nc){r.come=nc;r.comeSrc='先生';}else{delete r.come;delete r.comeSrc;}}
       if(nl!==ol){fixLog(r,'降園時刻',ol,nl,why);if(nl){r.leave=nl;r.leaveSrc='先生';}else{delete r.leave;delete r.leaveSrc;}}
+      /* 印（一時保育など）。お金のもとなので、付けた・外したも直した跡に残す */
+      [].forEach.call(m.querySelectorAll('[data-mk]'),function(x){var id2=x.getAttribute('data-mk'),it=markItems().filter(function(y){return y.id===id2;})[0],was=!!(r.marks&&r.marks[id2]);
+        if(x.checked===was)return;fixLog(r,it?it.name:'印',was?'あり':'',x.checked?'あり':'',why);
+        r.marks=r.marks&&typeof r.marks==='object'?r.marks:{};if(x.checked)r.marks[id2]=true;else delete r.marks[id2];});
       if(nc&&!r.att)r.att='●';
       if(!nc&&!nl&&r.att==='●')r.att='';
       rows[String(id)]=r;
@@ -748,8 +965,10 @@ function qkUndo(){
 }
 
 /* 集金（月ごと） */
+/* この月に請求を出す子。一時保育の子は、使った分があるとき（またはもう請求があるとき）だけ */
+function billKids(mk){return kids().filter(function(k){return !k.temp||invOf(mk,k.id)||newRow(mk,k).extras.length;});}
 function billHTML(){
-  var mk=S.month,list=kids(),c=cfg();
+  var mk=S.month,list=billKids(mk),c=cfg();
   var groups={},order=[];
   list.forEach(function(k){var f=famKey(k);if(!groups[f]){groups[f]=[];order.push(f);}groups[f].push(k);});
   /* 数え方（2026-12-18 Remi さんの依頼）：必要発行件数＝在園の子・発行済み＝保護者に届けたもの・未発行＝その差（まだ作っていない子も入る） */
@@ -768,7 +987,8 @@ function billHTML(){
   h+='<div class="card"><div class="row"><button class="btn pri" id="mk"'+(nNone?'':' disabled')+'>'+(thisM?'今月':mLabel(mk))+'の請求書を作成する（'+nNone+'人）</button>'
     +'<button class="btn pri" id="sendAll"'+(nDraft?'':' disabled')+'>作成した請求書を発行する（'+nDraft+'件）</button><span class="sp"></span>'
     +'<span class="muted">支払期日：毎月 '+c.dueDay+' 日</span></div>'
-    +'<p class="muted" style="margin:8px 0 0">① 作成すると、子どもごとの金額が下の一覧に入ります。「明細」で確かめて直せます（保護者にはまだ届きません）。<br>② 「発行する」を押すと、保護者のお支払いページに届きます。カードを登録したご家庭は '+md(dd)+' に自動で引き落とされます。</p></div>';
+    +'<p class="muted" style="margin:8px 0 0">① 作成すると、子どもごとの金額が下の一覧に入ります。「明細」で確かめて直せます（保護者にはまだ届きません）。<br>② 「発行する」を押すと、保護者のお支払いページに届きます。'+(c.billMail?'ご家庭に1通ずつ、お知らせのメールも送ります。':'お知らせのメールは送らない設定です（「集金の種類」の下で変えられます）。')+'カードを登録したご家庭は '+md(dd)+' に自動で引き落とされます。</p></div>';
+  h+=mailHTML(mk);
   h+='<div class="card scroll"><table class="tbl"><thead><tr><th>お子さま</th><th class="hide-s">クラス</th><th class="r">金額</th><th>支払い状況</th><th></th></tr></thead><tbody>';
   order.forEach(function(f){var g=groups[f];
     if(g.length>1)h+='<tr class="fam"><td colspan="5">'+esc(g[0].name||'')+' 様のご家庭（'+g.length+'人）</td></tr>';
@@ -784,10 +1004,7 @@ function billHTML(){
   return h+'</tbody></table></div>';
 }
 function newRow(mk,k){
-  var c=cfg(),ex=[];
-  c.items.forEach(function(it){if(!it.name||!(+it.price))return;if(it.every==='once'&&it.month!==mk)return;if(!itemFor(it,k))return;ex.push({name:it.name,qty:1,price:+it.price});});
-  if(c.encho.on){var pm=addMonth(mk,-1),e=enchoFor(k.id,pm);
-    if(e.amount>0)ex.push({name:'延長保育（'+(+pm.slice(5))+'月・'+e.days.length+'日・'+e.units+'回分）',qty:1,price:e.amount});}
+  var c=cfg(),ex=MPCALC.linesFor(k,mk,c,S.data[TK]);
   var last=new Date(Date.UTC(+mk.slice(0,4),+mk.slice(5,7),0)).getUTCDate(),day=Math.min(c.dueDay,last);
   var r={plan:'',special:'',extras:ex,discount:0,discountNote:'',units:{plans:{},lunch:0,extended:0,material:0,admission:0},
     due:mk+'-'+pad(day),status:'未発行',issuedAt:'',sentAt:'',paidAt:'',shukin:1};
@@ -799,10 +1016,10 @@ function stInfo(mk,k){var r=invOf(mk,k.id),card=cardOf(k.id),p=payOf(mk,k.id),cd
   if(!r)return {t:'未作成',c:'未発行'};
   if(r.status==='未発行')return {t:'未発行',c:'未発行',sub:'作成ずみ・保護者にまだ届いていません'};
   if(r.status==='入金済'){var m=r.payMethod||'';return m==='カード'?{t:'引落済（カード）',c:'入金済',sub:r.paidAt?md(r.paidAt):''}:{t:'入金済'+(m?'（'+m+'）':''),c:'入金済',sub:r.paidAt?md(r.paidAt):''};}
-  if(p&&p.status==='失敗')return {t:'引落不可（カード）',c:'失敗',sub:'保護者に振込先と期限を出しています'};
+  if(p&&p.status==='失敗')return {t:'引落不可（カード）',c:'失敗',sub:'保護者に振込か払い直しをご案内中・自動の再引き落としはしません'};
   if(p&&p.status==='処理中')return {t:'引落中（カード）',c:'送付済',sub:cd};
   if(paidSum(r))return {t:'一部入金',c:'一部入金',sub:'残り '+yen(leftOf(r))};
-  if(card)return {t:'引落予定（カード）',c:'送付済',sub:md(r.due||dueOf(mk))+'・'+cd};
+  if(card)return {t:'引落予定（カード）',c:'送付済',sub:((r.due||dueOf(mk))<today()?'まもなく':md(r.due||dueOf(mk)))+'・'+cd};
   return {t:'未入金（現金・振込）',c:'送付済',sub:'期日 '+md(r.due||dueOf(mk))};}
 
 /* ── 年間のまとめ（2026-12-18 Remi さん「年間の売上額・入金済額・未入金額の全体像。PDF・印刷・シートで共有」）。
@@ -871,6 +1088,7 @@ function bellHTML(){var n=(S.notices||[]).filter(function(x){return !x.read;}).l
   return '<button class="bell" id="bell" aria-label="お知らせ'+(n?'（未読 '+n+' 件）':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>'+(n?'<span class="dot">'+n+'</span>':'')+'</button>';}
 function loadNotices(){return call('GET','/notices').then(function(j){S.notices=j.notices||[];},function(){S.notices=S.notices||[];});}
 function wireBell(){
+  if(!isMgr())return;
   if(!S.noticeAt||Date.now()-S.noticeAt>60000){S.noticeAt=Date.now();loadNotices().then(function(){var b=$('#bell');if(b)b.outerHTML=bellHTML();wireBell();});}
   var b=$('#bell');if(!b)return;
   b.onclick=function(){var L=S.notices||[];
@@ -888,18 +1106,23 @@ function wireBill(){
   $('#mNext').onclick=function(){S.month=addMonth(mk,1);refresh();};
   var b=$('#mk');if(b)b.onclick=function(){b.disabled=true;
     load().then(function(){var all=invAll();all[mk]=all[mk]&&typeof all[mk]==='object'?all[mk]:{};var n=0;
-      kids().forEach(function(k){if(!all[mk][String(k.id)]){all[mk][String(k.id)]=newRow(mk,k);n++;}});
+      billKids(mk).forEach(function(k){if(!all[mk][String(k.id)]){all[mk][String(k.id)]=newRow(mk,k);n++;}});
       return save('invoices',all).then(function(){toast(n+'人分の請求書を作成しました（保護者にはまだ届いていません）');render();});
     }).catch(function(e){alert(e.message);b.disabled=false;});};
   var sa=$('#sendAll');if(sa)sa.onclick=function(){
     var ids=kids().filter(function(k){var r=invOf(mk,k.id);return r&&r.status==='未発行';});
     var zero=ids.filter(function(k){return totalOf(invOf(mk,k.id))<=0;});
-    if(!confirm(ids.length+'件の請求書を発行して、保護者のお支払いページに届けます。発行したあとは金額を直せません。'+(zero.length?'\n（金額が0円の'+zero.length+'件は発行しません）':'')+'\nよろしいですか？'))return;
+    if(!confirm(ids.length+'件の請求書を発行して、保護者のお支払いページに届けます。'+(cfg().billMail?'ご家庭にお知らせのメールも送ります。':'')+'発行したあとは金額を直せません。'+(zero.length?'\n（金額が0円の'+zero.length+'件は発行しません）':'')+'\nよろしいですか？'))return;
     sa.disabled=true;
     load().then(function(){var all=invAll(),n=0;ids.forEach(function(k){var r=all[mk]&&all[mk][String(k.id)];
       if(r&&r.status==='未発行'&&totalOf(r)>0){r.status='送付済';r.issuedAt=r.issuedAt||today();r.sentAt=today();r.total=totalOf(r);n++;}});
-      return save('invoices',all).then(function(){toast(n+'件を発行しました');render();});
+      return save('invoices',all).then(function(){toast(mailToast(n));render();mailLater();});
     }).catch(function(e){alert(e.message);sa.disabled=false;});};
+  var mr=$('#mailRe');if(mr)mr.onclick=function(){mr.disabled=true;
+    call('POST','/bill-mails/retry',{month:mk}).then(function(j){
+      toast(j.off?'お知らせメールは送らない設定です':j.queued?j.queued+'通を送っています':'送れるご家庭がありません（アカウントの案内が先です）');
+      S.lastMail=j;mr.disabled=false;mailLater();
+    }).catch(function(e){alert(e.message);mr.disabled=false;});};
   document.querySelectorAll('[data-open]').forEach(function(x){x.onclick=function(){invModal(mk,x.getAttribute('data-open'));};});
   document.querySelectorAll('[data-paid]').forEach(function(x){x.onclick=function(){paidModal(mk,x.getAttribute('data-paid'));};});
   document.querySelectorAll('[data-unpaid]').forEach(function(x){x.onclick=function(){
@@ -913,14 +1136,15 @@ function modal(html){var m=document.createElement('div');m.className='modal-bg';
   document.addEventListener('keydown',function k(e){if(e.key==='Escape'){m.remove();document.removeEventListener('keydown',k);}});return m;}
 function kidById(id){return contacts().filter(function(c){return String(c.id)===String(id);})[0]||{};}
 function invModal(mk,id){
-  var k=kidById(id),r=JSON.parse(JSON.stringify(invOf(mk,id)||{})),edit=r.status==='未発行',p=payOf(mk,id);
+  var k=kidById(id),r=JSON.parse(JSON.stringify(invOf(mk,id)||{})),edit=r.status==='未発行',p=payOf(mk,id),before=linesOf(r);
   r.extras=Array.isArray(r.extras)?r.extras:[];
   var m=modal('<h3>'+esc(kidName(k))+'　'+mLabel(mk)+'のご請求</h3><div class="muted">'+esc(k.name||'')+' 様・<span class="pill p-'+esc(r.status)+'">'+esc(r.status)+'</span>'+(r.payMethod?'（'+esc(r.payMethod)+'）':'')+'</div><div id="ib"></div>');
   function draw(){
     var h='<div class="scroll"><table class="tbl lines" style="margin-top:10px"><thead><tr><th>項目</th><th class="r">単価</th><th class="r">数量</th><th class="r">金額</th>'+(edit?'<th></th>':'')+'</tr></thead><tbody>';
     r.extras.forEach(function(x,i){
-      h+=edit?'<tr><td><input data-f="name" data-i="'+i+'" value="'+esc(x.name)+'" aria-label="項目" style="width:100%"></td><td class="r"><input data-f="price" data-i="'+i+'" type="number" value="'+esc(x.price)+'" aria-label="単価" style="width:100px"></td><td class="r"><input data-f="qty" data-i="'+i+'" type="number" min="1" value="'+esc(x.qty||1)+'" aria-label="数量" style="width:64px"></td><td class="r num">'+yen((+x.price||0)*(+x.qty||1))+'</td><td><button class="btn sm" data-del="'+i+'" aria-label="この行を消す">×</button></td></tr>'
-        :'<tr><td>'+esc(x.name)+'</td><td class="r num">'+yen(x.price)+'</td><td class="r">'+esc(x.qty||1)+'</td><td class="r num">'+yen((+x.price||0)*(+x.qty||1))+'</td></tr>';});
+      var nt=x.note?'<div class="how">'+esc(x.note)+'</div>':'';
+      h+=edit?'<tr><td><input data-f="name" data-i="'+i+'" value="'+esc(x.name)+'" aria-label="項目" style="width:100%">'+nt+'</td><td class="r"><input data-f="price" data-i="'+i+'" type="number" value="'+esc(x.price)+'" aria-label="単価" style="width:100px"></td><td class="r"><input data-f="qty" data-i="'+i+'" type="number" min="1" value="'+esc(x.qty||1)+'" aria-label="数量" style="width:64px"></td><td class="r num">'+yen((+x.price||0)*(+x.qty||1))+'</td><td><button class="btn sm" data-del="'+i+'" aria-label="この行を消す">×</button></td></tr>'
+        :'<tr><td>'+esc(x.name)+nt+'</td><td class="r num">'+yen(x.price)+'</td><td class="r">'+esc(x.qty||1)+'</td><td class="r num">'+yen((+x.price||0)*(+x.qty||1))+'</td></tr>';});
     if(+r.discount>0&&!edit)h+='<tr><td>'+esc(r.discountNote||'割引')+'</td><td></td><td></td><td class="r num">-'+yen(r.discount)+'</td></tr>';
     h+='<tr><td colspan="3" class="r"><b>合計</b></td><td class="r num"><b>'+yen(totalOf(r))+'</b></td>'+(edit?'<td></td>':'')+'</tr></tbody></table></div>';
     if(edit){
@@ -931,6 +1155,8 @@ function invModal(mk,id){
     }else h+='<p class="muted">支払期日：'+esc(r.due||'—')+(r.sentAt?'　送った日：'+esc(r.sentAt):'')+(r.paidAt?'　入金日：'+esc(r.paidAt):'')+'</p>';
     /* 振込・現金で受け取った記録（入金の確認で記録したもの）。お金の根拠なので、誰がいつ記録したかも出す */
     if(!edit&&partsOf(r).length)h+='<div class="tmlog"><b style="font-size:13px">受け取りの記録</b>'+partsOf(r).map(function(x){return '<div><span class="num">'+esc(x.date||'')+'</span>　'+esc(x.method||'')+'　<b class="num">'+yen(x.amt)+'</b>'+(x.by?'<span class="muted">　記録：'+esc(x.by)+'</span>':'')+(x.ref?'<span class="muted">　銀行の明細から</span>':'')+'</div>';}).join('')+(r.status==='送付済'?'<div><b>残り '+yen(leftOf(r))+'</b></div>':'')+'</div>';
+    var fl=(Array.isArray(r.fixLog)?r.fixLog:[]).slice().reverse();
+    if(fl.length)h+='<div class="tmlog" style="margin-top:10px"><b style="font-size:13px">直した跡</b>'+fl.map(function(x){return '<div><span class="muted">'+esc(x.at||'')+'　'+esc(x.by||'')+'</span><br>'+esc(x.d||'')+'　<s class="num">'+yen(x.f)+'</s> → <b class="num">'+yen(x.t)+'</b></div>';}).join('')+'</div>';
     h+='<div class="row" style="margin-top:14px">'
       +(edit?'<button class="btn" id="idelete">この請求を消す</button>':'')
       /* ★一部でも受け取った請求は、未発行に戻させない（受け取った記録が、保護者に見えない請求にぶら下がってしまう）。先に「取り消す」で入金の記録を外す */
@@ -941,7 +1167,9 @@ function invModal(mk,id){
     m.querySelector('#iclose').onclick=function(){m.remove();};
     if(edit){
       m.querySelectorAll('[data-f]').forEach(function(inp){inp.onchange=function(){var i=+inp.getAttribute('data-i'),f=inp.getAttribute('data-f');
-        r.extras[i][f]=f==='name'?inp.value:Math.round(+inp.value||0);if(f==='qty'&&r.extras[i].qty<1)r.extras[i].qty=1;draw();};});
+        r.extras[i][f]=f==='name'?inp.value:Math.round(+inp.value||0);if(f==='qty'&&r.extras[i].qty<1)r.extras[i].qty=1;
+        /* ★手で数や金額を変えたら、自動の計算のもとは合わなくなるので「手で直した」に置きかえる */
+        if(f!=='name'&&r.extras[i].note&&r.extras[i].note.indexOf('手で直しました')!==0)r.extras[i].note='手で直しました（自動の計算：'+r.extras[i].note+'）';draw();};});
       m.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){r.extras.splice(+b.getAttribute('data-del'),1);draw();};});
       m.querySelector('#iadd').onclick=function(){r.extras.push({name:'',qty:1,price:0});draw();};
       m.querySelector('#idn').onchange=function(){r.discountNote=this.value;};
@@ -949,10 +1177,11 @@ function invModal(mk,id){
       m.querySelector('#idue').onchange=function(){r.due=this.value;};
       var go=function(send){
         r.extras=r.extras.filter(function(x){return x.name&&(+x.price);});
+        invFix(r,before);
         if(send){if(totalOf(r)<=0){alert('金額が0円の請求は送れません。');return;}if(!r.due){alert('支払期日を入れてください。');return;}
-          if(!confirm('この請求を保護者に送ります。送ったあとは金額を直せません。よろしいですか？'))return;
+          if(!confirm('この請求を保護者に送ります。'+(cfg().billMail?'お知らせのメールも送ります。':'')+'送ったあとは金額を直せません。よろしいですか？'))return;
           r.status='送付済';r.issuedAt=r.issuedAt||today();r.sentAt=today();}
-        saveInv(mk,id,r).then(function(){m.remove();toast(send?'送りました':'保存しました');render();}).catch(function(e){alert(e.message);});};
+        saveInv(mk,id,r).then(function(){m.remove();toast(send?mailToast(1):'保存しました');render();if(send)mailLater();}).catch(function(e){alert(e.message);});};
       m.querySelector('#isave').onclick=function(){go(false);};
       m.querySelector('#isend').onclick=function(){go(true);};
       m.querySelector('#idelete').onclick=function(){if(!confirm('この請求を消しますか？'))return;saveInv(mk,id,null).then(function(){m.remove();toast('消しました');render();}).catch(function(e){alert(e.message);});};
@@ -962,6 +1191,21 @@ function invModal(mk,id){
       r.status='未発行';r.sentAt='';saveInv(mk,id,r).then(function(){m.remove();toast('未発行に戻しました');render();}).catch(function(e){alert(e.message);});};
   }
   draw();
+}
+/* 請求を手で直したら、前の金額・直した人・日時を残す（2026-12-20 安田さんの指示書「手修正の記録を残す」） */
+function lineKey(x){return x.name+'|'+x.amount;}
+function invFix(r,before){
+  var after=linesOf(r),bk=before.map(lineKey),ak=after.map(lineKey),bt=before.reduce(function(a,x){return a+x.amount;},0),at=totalOf(r);
+  var gone=before.filter(function(x){return ak.indexOf(lineKey(x))<0;}),added=after.filter(function(x){return bk.indexOf(lineKey(x))<0;});
+  if(!gone.length&&!added.length)return;
+  /* 同じ名前の行は「¥9,000 → ¥6,000」、無くなった行は「外した」、増えた行は「足した」と書く */
+  var an=added.map(function(x){return x.name;}),d=[];
+  gone.forEach(function(x){var j=an.indexOf(x.name);if(j>-1){d.push(x.name+' '+yen(x.amount)+' → '+yen(added[j].amount));an[j]=null;}else d.push(x.name+' '+yen(x.amount)+' を外した');});
+  added.forEach(function(x,j){if(an[j]!==null)d.push(x.name+' '+yen(x.amount)+' を足した');});
+  d=d.join('・').slice(0,200);
+  r.fixLog=Array.isArray(r.fixLog)?r.fixLog:[];
+  r.fixLog.push({at:today()+' '+nowHM(),by:whoName(),f:bt,t:at,d:d});
+  if(r.fixLog.length>40)r.fixLog=r.fixLog.slice(-40);
 }
 function paidModal(mk,id){
   var k=kidById(id),r=invOf(mk,id);
@@ -1200,13 +1444,13 @@ function kidsHTML(){
   var list=kids();
   var h='<div class="row" style="margin-bottom:10px"><p class="muted" style="margin:0;flex:1">同じメールアドレスで、保護者の名字が同じ園児は、ひとつのご家庭（ごきょうだい）としてまとめます。</p><button class="btn pri" id="kAdd">＋ 園児を足す</button></div>';
   if(!list.length)return h+'<div class="card empty">まだいません。「＋ 園児を足す」から入れてください。</div>';
-  var its=cfg().items.filter(function(it){return it.every!=='once';});
+  var its=cfg().items.filter(function(it){return it.every!=='once'&&it.every!=='use';});
   h+='<div class="card scroll"><table class="tbl"><thead><tr><th>お子さま</th><th>クラス</th><th>保護者</th><th class="hide-s">メール</th><th>毎月の集金</th><th></th></tr></thead><tbody>';
   list.forEach(function(k){var mine=its.filter(function(it){return itemFor(it,k);}),sum=mine.reduce(function(a,it){return a+(+it.price||0);},0);
-    h+='<tr><td><b>'+esc(kidName(k))+'</b></td><td>'+esc(k.klass||'')+'</td><td>'+esc(k.name||'')+'</td><td class="hide-s">'+esc(k.email||'')+'</td>'
+    h+='<tr><td><b>'+esc(kidName(k))+'</b>'+(k.temp?'<span class="src t">一時保育の子</span>':'')+'</td><td>'+esc(k.klass||'')+'</td><td>'+esc(k.name||'')+'</td><td class="hide-s">'+esc(k.email||'')+'</td>'
       +'<td><span class="num">'+yen(sum)+'</span><div class="how">'+esc(mine.map(function(it){return it.name;}).join('・')||'なし')+'</div></td><td class="r"><button class="btn sm" data-kedit="'+esc(k.id)+'">直す</button></td></tr>';});
   h+='</tbody></table></div>'
-    +'<div class="card"><h3>保護者にお支払いページを案内する</h3><p class="muted">メールアドレスの入っているご家庭に、パスワードを決めるリンクを送ります（7日間有効）。決めたメールとパスワードで、お支払いページ（pay-home.html）に入れます。</p>'
+    +'<div class="card"><h3>保護者にお支払いページを案内する</h3><p class="muted">メールアドレスの入っているご家庭に、パスワードを決めるリンクを送ります（7日間有効）。決めたメールとパスワードで、お支払いページに入れます。</p>'
     +'<button class="btn" id="kInv">まだのご家庭に案内を送る</button><div id="kInvMsg" class="muted" style="margin-top:8px"></div></div>';
   return h;
 }
@@ -1217,7 +1461,8 @@ function kidModal(k){
     +'<div><label for="kk">クラス</label><input id="kk" value="'+esc(k.klass||'')+'" placeholder="ひよこ" style="width:100%"></div>'
     +'<div><label for="kn">保護者の名前</label><input id="kn" value="'+esc(k.name||'')+'" placeholder="山田 花子" style="width:100%"></div>'
     +'<div><label for="ke">保護者のメール</label><input id="ke" type="email" value="'+esc(k.email||'')+'" style="width:100%"></div></div>'
-    +(cfg().items.length?'<div style="margin-top:12px;font-weight:700;font-size:13px">この子にかかる集金</div><div class="kpicks">'+cfg().items.map(function(it){return '<label class="kpick"><input type="checkbox" data-kit="'+esc(it.id)+'"'+(isNew?(Array.isArray(it.kids)?'':' checked'):(itemFor(it,k)?' checked':''))+'> '+esc(it.name)+' '+yen(it.price)+(it.every==='once'?'（'+(+String(it.month||'').slice(5,7))+'月だけ）':'')+'</label>';}).join('')+'</div>':'')
+    +'<label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="ktmp"'+(k.temp?' checked':'')+' style="min-height:0">一時保育の子（毎月の集金はかけず、使った日の分だけ請求します）</label>'
+    +(cfg().items.length?'<div style="margin-top:12px;font-weight:700;font-size:13px">この子にかかる集金</div><div class="kpicks">'+cfg().items.filter(function(it){return it.every!=='use';}).map(function(it){return '<label class="kpick"><input type="checkbox" data-kit="'+esc(it.id)+'"'+(isNew?(Array.isArray(it.kids)?'':' checked'):(itemFor(it,k)?' checked':''))+'> '+esc(it.name)+' '+yen(it.price)+(it.every==='once'?'（'+(+String(it.month||'').slice(5,7))+'月だけ）':'')+'</label>';}).join('')+'</div>':'')
     +'<div class="row" style="margin-top:14px">'+(isNew?'':'<button class="btn" id="kw">退園にする</button>')+'<span class="sp"></span><button class="btn" id="kx">やめる</button><button class="btn pri" id="ks">保存</button></div>');
   m.querySelector('#kx').onclick=function(){m.remove();};
   function put(mut,after){
@@ -1228,20 +1473,22 @@ function kidModal(k){
       return save('contacts',list);}).then(function(){return after?after(String(id)):null;}).then(function(){m.remove();toast('保存しました');render();}).catch(function(e){alert(e.message);});}
   /* この子にかかる集金のチェックを、項目の kids に写す。全員の項目を外したら、ほかの在園の子を並べた「選んだ子だけ」に変える */
   function putItems(id){
-    var want={};[].forEach.call(m.querySelectorAll('[data-kit]'),function(x){want[x.getAttribute('data-kit')]=x.checked;});
+    var tmp=m.querySelector('#ktmp').checked,want={};[].forEach.call(m.querySelectorAll('[data-kit]'),function(x){want[x.getAttribute('data-kit')]=x.checked;});
     if(!Object.keys(want).length)return null;
     return load().then(function(){var c=cfg(),changed=false;
-      c.items.forEach(function(it){if(!Object.prototype.hasOwnProperty.call(want,it.id))return;var has=itemFor(it,{id:id});
+      c.items.forEach(function(it){if(!Object.prototype.hasOwnProperty.call(want,it.id))return;var has=itemFor(it,{id:id,temp:tmp});
         if(want[it.id]===has)return;changed=true;
-        if(want[it.id])it.kids.push(id);
-        else it.kids=(Array.isArray(it.kids)?it.kids:kids().map(function(x){return String(x.id);})).filter(function(x){return x!==id;});});
+        /* ★一時保育の子に「全員」の項目をかけるときは、在園の子を並べた「選んだ子だけ」に変えてから足す */
+        if(want[it.id]){if(!Array.isArray(it.kids))it.kids=kids().filter(function(x){return !x.temp&&String(x.id)!==id;}).map(function(x){return String(x.id);});it.kids.push(id);}
+        else it.kids=(Array.isArray(it.kids)?it.kids:kids().filter(function(x){return !x.temp;}).map(function(x){return String(x.id);})).filter(function(x){return x!==id;});});
       return changed?saveCfg(c):null;});
   }
   m.querySelector('#ks').onclick=function(){
     var v={child:m.querySelector('#kc').value.trim(),klass:m.querySelector('#kk').value.trim(),name:m.querySelector('#kn').value.trim(),email:m.querySelector('#ke').value.trim()};
     if(!v.child||!v.name){alert('お子さまと保護者の名前を入れてください。');return;}
     if(v.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)){alert('メールアドレスの形が正しくありません。');return;}
-    put(function(x){x.child=v.child;x.klass=v.klass;x.name=v.name;x.email=v.email;},putItems);};
+    var tmp=m.querySelector('#ktmp').checked;
+    put(function(x){x.child=v.child;x.klass=v.klass;x.name=v.name;x.email=v.email;if(tmp)x.temp=true;else delete x.temp;},putItems);};
   var w=m.querySelector('#kw');if(w)w.onclick=function(){if(!confirm(kidName(k)+' さんを退園にします。これまでの請求は残ります。よろしいですか？'))return;put(function(x){x.kind='withdrawn';});};
 }
 function wireKids(){
@@ -1256,18 +1503,21 @@ function wireKids(){
 /* 集金の種類 */
 function itemsHTML(){
   var c=cfg();
-  var h='<p class="muted" style="margin-top:0">毎月の請求を作るときに入る項目です。「今月だけ」は、その月の請求にだけ入ります（遠足代・教材費など）。金額は請求を作ったあとでも1件ずつ直せます。</p>'
+  var h='<p class="muted" style="margin-top:0">請求を作るときに入る項目です。集め方は3つ：<b>毎月</b>（給食費・教材費・布団のリース代など）／<b>1回だけ</b>（入園料・制服・行事・アルバムなど）／<b>使った分</b>（一時保育・土曜保育・延長のおやつなど。前の月に使った日数 × 1日の金額）。延長保育は「延長保育」で時間ごとに数えます。</p>'
     +'<div class="card scroll"><table class="tbl"><thead><tr><th>項目</th><th class="r">金額</th><th>いつ</th><th>かかる子</th><th></th></tr></thead><tbody>';
   if(!c.items.length)h+='<tr><td colspan="5" class="empty">まだありません</td></tr>';
-  c.items.forEach(function(it,i){h+='<tr><td>'+esc(it.name)+'</td><td class="r num">'+yen(it.price)+'</td><td>'+(it.every==='once'?mLabel(it.month||'')+'だけ':'毎月')+'</td>'
-    +'<td>'+(Array.isArray(it.kids)?'<span class="pill p-一部入金">'+esc(itemWho(it))+'</span>':'<span class="muted">全員</span>')+'</td>'
-    +'<td class="r" style="white-space:nowrap"><button class="btn sm" data-ito="'+i+'">かかる子を選ぶ</button> <button class="btn sm" data-idel="'+i+'">消す</button></td></tr>';});
+  c.items.forEach(function(it,i){var nx=MPCALC.priceAt(it,S.month)!==(+it.price||0);
+    h+='<tr><td>'+esc(it.name)+'</td><td class="r num">'+(it.every==='use'?'1日 ':'')+yen(it.price)+(Array.isArray(it.prices)&&it.prices.length>1?'<div class="how">'+(nx?esc(mLabel(it.prices[it.prices.length-1].from))+'の請求から（'+mLabel(S.month)+'は '+yen(MPCALC.priceAt(it,S.month))+'）':esc(mLabel(it.prices[it.prices.length-1].from))+'の請求から')+'</div>':'')+'</td>'
+    +'<td>'+(it.every==='once'?mLabel(it.month||'')+'だけ':it.every==='use'?'使った分<div class="how">'+esc(MPCALC.COUNT[it.count||'mark'])+'</div>':'毎月')+'</td>'
+    +'<td>'+(Array.isArray(it.kids)?'<span class="pill p-一部入金">'+esc(itemWho(it))+'</span>':'<span class="muted">'+esc(itemWho(it))+'</span>')+'</td>'
+    +'<td class="r" style="white-space:nowrap"><button class="btn sm" data-ipr="'+i+'">金額を変える</button> <button class="btn sm" data-ito="'+i+'">かかる子を選ぶ</button> <button class="btn sm" data-idel="'+i+'">消す</button></td></tr>';});
   h+='</tbody></table></div><div class="card"><h3>項目を足す</h3><div class="grid2">'
     +'<div><label for="in">項目の名前</label><input id="in" placeholder="例：保育料・給食費・遠足代" style="width:100%"></div>'
     +'<div><label for="ip">金額（円）</label><input id="ip" type="number" min="1" style="width:100%"></div>'
-    +'<div><label for="ie">いつ</label><select id="ie" style="width:100%"><option value="month">毎月</option><option value="once">この月だけ</option></select></div>'
-    +'<div id="imw" hidden><label for="im">どの月</label><input id="im" type="month" value="'+S.month+'" style="width:100%"></div></div>'
-    +'<button class="btn pri" id="iadd2" style="margin-top:10px">足す</button><p class="muted" style="margin:6px 0 0">足した項目は全員にかかります。年齢で保育料が違う・給食費がかからない子がいるときは「かかる子を選ぶ」で分けてください。</p></div>'
+    +'<div><label for="ie">いつ</label><select id="ie" style="width:100%"><option value="month">毎月</option><option value="once">1回だけ（月を選ぶ）</option><option value="use">使った分（1日の金額 × 日数）</option></select></div>'
+    +'<div id="imw" hidden><label for="im">どの月の請求に入れるか</label><input id="im" type="month" value="'+S.month+'" style="width:100%"></div>'
+    +'<div id="icw" hidden><label for="ic">数える日</label><select id="ic" style="width:100%"><option value="mark">先生が「登園・降園」で印を付けた日（一時保育など）</option><option value="sat">土曜に来た日（土曜保育）</option><option value="encho">延長した日（延長のおやつ・軽食）</option></select></div></div>'
+    +'<button class="btn pri" id="iadd2" style="margin-top:10px">足す</button><p class="muted" style="margin:6px 0 0">毎月・1回だけの項目は在園の子全員にかかります。クラスや年齢で違うときは「かかる子を選ぶ」で分けてください（クラスごとにまとめて選べます）。一時保育の子には、選んだときだけかかります。</p></div>'
     +bankCardHTML()+schoolInfoHTML()
     +'<div class="card"><h3>支払期日</h3><div class="row"><label for="dd" style="margin:0">請求する月の</label><input id="dd" type="number" min="1" max="31" value="'+c.dueDay+'" style="width:80px"><span>日</span><button class="btn" id="dds">保存</button></div>'
     +'<p class="muted" style="margin:6px 0 0">カードを登録したご家庭は、この日に自動で引き落とされます。</p></div>';
@@ -1275,17 +1525,35 @@ function itemsHTML(){
 }
 function wireItems(){
   var c=cfg();
-  $('#ie').onchange=function(){$('#imw').hidden=this.value!=='once';};
+  $('#ie').onchange=function(){$('#imw').hidden=this.value!=='once';$('#icw').hidden=this.value!=='use';};
   $('#iadd2').onclick=function(){var n=$('#in').value.trim(),p=Math.round(+$('#ip').value||0),e=$('#ie').value;
     if(!n||p<1){alert('項目の名前と金額を入れてください。');return;}
-    var it={id:'i'+Date.now(),name:n,price:p,every:e};if(e==='once')it.month=$('#im').value||S.month;
+    var it={id:'i'+Date.now(),name:n,price:p,every:e};if(e==='once')it.month=$('#im').value||S.month;if(e==='use')it.count=$('#ic').value||'mark';
     c.items.push(it);saveCfg(c).then(function(){toast('足しました');render();}).catch(function(e2){alert(e2.message);});};
   document.querySelectorAll('[data-idel]').forEach(function(b){b.onclick=function(){c.items.splice(+b.getAttribute('data-idel'),1);saveCfg(c).then(function(){toast('消しました');render();}).catch(function(e){alert(e.message);});};});
   document.querySelectorAll('[data-ito]').forEach(function(b){b.onclick=function(){itemToModal(+b.getAttribute('data-ito'));};});
+  document.querySelectorAll('[data-ipr]').forEach(function(b){b.onclick=function(){priceModal(+b.getAttribute('data-ipr'));};});
   wireBankCard();wireSchoolInfo();
   $('#dds').onclick=function(){var d=Math.round(+$('#dd').value||0);if(d<1||d>31){alert('1〜31で入れてください。');return;}c.dueDay=d;saveCfg(c).then(function(){toast('保存しました');render();}).catch(function(e){alert(e.message);});};
 }
 
+/* 金額を変える窓（2026-12-20 安田さん「複雑にしない」）。決めるのは新しい金額と「何月の請求から」だけ。
+   ★作った請求は変わらない。前の月を作り直しても前の金額で出る（calc.js の priceAt） */
+function priceModal(i){
+  var it=cfg().items[i];if(!it)return;
+  var L=(Array.isArray(it.prices)?it.prices:[]).slice().reverse();
+  var m=modal('<h3>'+esc(it.name)+'　金額を変える</h3><div class="muted">いま '+(it.every==='use'?'1日 ':'')+yen(it.price)+'。もう作った請求は変わりません（変えたいときは「明細」で直してください）。</div>'
+    +'<div class="grid2" style="margin-top:10px"><div><label for="prv">新しい金額（円）</label><input id="prv" type="number" min="1" value="'+esc(it.price)+'" style="width:100%"></div>'
+    +'<div><label for="prf">何月の請求から</label><input id="prf" type="month" value="'+esc(S.month)+'" style="width:100%"></div></div>'
+    +(it.every==='use'?'<p class="muted" style="margin:6px 0 0">使った分は前の月の分を請求するので、「1月の請求から」なら12月に使った分から新しい金額です。</p>':'')
+    +(L.length?'<div style="margin-top:12px;font-weight:700;font-size:13px">これまでの金額</div><div class="tmlog">'+L.map(function(x){return '<div>'+(x.from==='0000-00'?'はじめ':esc(mLabel(x.from))+'の請求から')+'　<b class="num">'+yen(x.price)+'</b></div>';}).join('')+'</div>':'')
+    +'<div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" id="prx">やめる</button><button class="btn pri" id="prs">変える</button></div>');
+  m.querySelector('#prx').onclick=function(){m.remove();};
+  m.querySelector('#prs').onclick=function(){var v=Math.round(+m.querySelector('#prv').value||0),f=m.querySelector('#prf').value;
+    if(v<1){alert('金額を入れてください。');return;}if(!/^\d{4}-\d{2}$/.test(f)){alert('何月の請求からかを選んでください。');return;}
+    load().then(function(){var c=cfg(),t=c.items.filter(function(x){return x.id===it.id;})[0];if(!t)return null;MPCALC.setPrice(t,v,f);return saveCfg(c);})
+      .then(function(){m.remove();toast(mLabel(f)+'の請求から '+yen(v)+' にしました');render();}).catch(function(e){alert(e.message);});};
+}
 /* かかる子を選ぶ窓。クラスごとに並べ、クラスをまとめて選べる */
 function itemToModal(i){
   var c=cfg(),it=c.items[i];if(!it)return;
@@ -1319,7 +1587,7 @@ function itemToModal(i){
    本体に上がった園でも、請求書の振込先にそのまま使える。保護者のページに出すのは bankShow のときだけ（サーバ parent.js も同じ線） */
 function bankCardHTML(){
   var t=SET(),c=cfg();
-  return '<div class="card"><h3>振込先</h3><p class="muted" style="margin-top:0">現金・振込で払うご家庭に、保護者のお支払いページで見せる口座です。</p><div class="grid2">'
+  return '<div class="card"><h3>振込先</h3><p class="muted" style="margin-top:0">現金・振込で払うご家庭と、カードで引き落とせなかったご家庭にだけ、お支払いページで見せる口座です。カードで払えているご家庭には出ません。</p><div class="grid2">'
     +'<div><label for="bn">銀行名</label><input id="bn" value="'+esc(t.bankName||'')+'" placeholder="例：みらい銀行" style="width:100%"></div>'
     +'<div><label for="bb">支店名</label><input id="bb" value="'+esc(t.bankBranch||'')+'" placeholder="例：本店営業部" style="width:100%"></div>'
     +'<div><label for="bt">種類</label><select id="bt" style="width:100%"><option'+(t.bankType==='当座'?'':' selected')+'>普通</option><option'+(t.bankType==='当座'?' selected':'')+'>当座</option></select></div>'
@@ -1348,6 +1616,8 @@ function schoolInfoHTML(){var t=SET(),c=cfg();
     +'<div><label for="st">電話番号</label><input id="st" value="'+esc(t.schoolTel||'')+'" placeholder="例：098-000-0000" style="width:100%"></div>'
     +'<div><label for="sr">登録番号（インボイス・ある園だけ）</label><input id="sr" value="'+esc(t.invoiceRegNo||'')+'" placeholder="T から始まる13けた" style="width:100%"></div>'
     +'<div><label for="std">引落不可のときの振込期限</label><div class="row"><span>引落不可になった日から</span><input id="std" type="number" min="1" max="60" value="'+c.transferDays+'" style="width:80px"><span>日後</span></div></div></div>'
+    +'<label style="margin-top:10px"><input type="checkbox" id="sbm"'+(c.billMail?' checked':'')+' style="min-height:0;margin-right:6px">請求書を発行したとき、保護者にメールで知らせる</label>'
+    +'<p class="muted" style="margin:0">メールには、お子さまの名前と金額は書きません。お支払いページで見ていただきます。</p>'
     +'<button class="btn" id="ssave" style="margin-top:10px">園の情報を保存</button></div>';}
 function wireSchoolInfo(){var b=$('#ssave');if(!b)return;
   b.onclick=function(){var reg=$('#sr').value.trim().toUpperCase(),d=Math.round(+$('#std').value||0);
@@ -1355,47 +1625,54 @@ function wireSchoolInfo(){var b=$('#ssave');if(!b)return;
     if(d<1||d>60){alert('振込期限は1〜60日で入れてください。');return;}
     b.disabled=true;
     load().then(function(){var s2=SET();s2.schoolAddress=$('#sa').value.trim().slice(0,120);s2.schoolTel=$('#st').value.trim().slice(0,30);s2.invoiceRegNo=reg;
-      var sh=s2.shukin&&typeof s2.shukin==='object'?s2.shukin:{};sh.transferDays=d;s2.shukin=sh;return save('settings',s2);})
+      var sh=s2.shukin&&typeof s2.shukin==='object'?s2.shukin:{};sh.transferDays=d;sh.billMail=$('#sbm').checked;s2.shukin=sh;return save('settings',s2);})
       .then(function(){toast('保存しました');render();},function(e){b.disabled=false;alert(e.message);});};}
 
 /* 延長保育 */
 function enchoHTML(){
-  var e=cfg().encho,pm=addMonth(S.month,-1);
-  var h='<p class="muted" style="margin-top:0">登降園の記録（QR・先生が入れた時刻）で、帰った時刻が決まりの時刻を過ぎた日を数えます。前の月の分を、その月の請求に1行で入れます。</p>'
-    +'<div class="card"><div class="grid2">'
+  /* 画面に出すのは「この月（S.month）の請求に使う決まり」。変えるときは「何月の請求から」を選ぶ（前の月の請求は前の決まりのまま） */
+  var e=MPCALC.ruleAt(cfg().encho,S.month),pm=addMonth(S.month,-1),L=(Array.isArray(cfg().encho.hist)?cfg().encho.hist:[]).slice().reverse();
+  var h='<p class="muted" style="margin-top:0">登降園の記録（QR・先生が入れた時刻）で、決まりの時刻より早く来た・遅く帰った時間を数えます。前の月の分を、この月の請求に1行で入れます（「朝 1回・夕方 3回（30分ごと・1回 ¥200）」のように、計算のもとも請求書に出ます）。</p>'
+    +'<div class="card"><h3 style="margin-top:0">'+mLabel(S.month)+'の請求に使う決まり</h3><div class="grid2">'
     +'<div><label><input type="checkbox" id="eon"'+(e.on?' checked':'')+' style="min-height:0;margin-right:6px">請求に入れる</label></div>'
-    +'<div><label for="ef">何時から延長か</label><input id="ef" type="time" value="'+esc(e.from)+'" style="width:100%"></div>'
+    +'<div><label for="ef">夕方：何時より後に帰ったら延長か</label><input id="ef" type="time" value="'+esc(e.from||'18:00')+'" style="width:100%"></div>'
+    +'<div><label for="ea">朝：何時より前に来たら延長か（空欄は朝を数えない）</label><input id="ea" type="time" value="'+esc(e.amTo)+'" style="width:100%"></div>'
     +'<div><label for="es">何分ごとに数えるか</label><input id="es" type="number" min="1" value="'+esc(e.step)+'" style="width:100%"></div>'
     +'<div><label for="ep">1回分の金額（円）</label><input id="ep" type="number" min="0" value="'+esc(e.price)+'" style="width:100%"></div>'
-    +'<div><label for="ec">月の上限（円・0は上限なし）</label><input id="ec" type="number" min="0" value="'+esc(e.cap)+'" style="width:100%"></div></div>'
-    +'<button class="btn pri" id="esv" style="margin-top:10px">保存</button></div>'
-    +'<div class="card"><h3>'+mLabel(pm)+'の延長（'+mLabel(S.month)+'の請求に入る分）</h3><div class="scroll"><table class="tbl"><thead><tr><th>お子さま</th><th class="r">日数</th><th class="r">回数</th><th class="r">金額</th><th class="hide-s">帰った時刻</th></tr></thead><tbody>';
+    +'<div><label for="ec">月の上限（円・0は上限なし）</label><input id="ec" type="number" min="0" value="'+esc(e.cap)+'" style="width:100%"></div>'
+    +'<div><label for="eff">何月の請求から</label><input id="eff" type="month" value="'+esc(S.month)+'" style="width:100%"></div></div>'
+    +'<button class="btn pri" id="esv" style="margin-top:10px">保存</button><span class="muted" style="margin-left:8px">もう作った請求は変わりません。</span>'
+    +(L.length?'<div style="margin-top:12px;font-weight:700;font-size:13px">これまでの決まり</div><div class="tmlog">'+L.map(function(x){var r=x.rule||{};return '<div>'+(x.from==='0000-00'?'はじめ':esc(mLabel(x.from))+'の請求から')+'　'+(r.on?(r.amTo?'朝 '+esc(r.amTo)+' 前・':'')+'夕方 '+esc(r.from)+' 後・'+esc(r.step)+'分ごと・1回 '+yen(r.price)+(+r.cap?'・上限 '+yen(r.cap):''):'請求に入れない')+'</div>';}).join('')+'</div>':'')
+    +'</div>'
+    +'<div class="card"><h3>'+mLabel(pm)+'の延長（'+mLabel(S.month)+'の請求に入る分）</h3><div class="scroll"><table class="tbl"><thead><tr><th>お子さま</th><th class="r">日数</th><th class="r">回数</th><th class="r">金額</th><th class="hide-s">来た・帰った時刻</th></tr></thead><tbody>';
   var any=false;
   kids().forEach(function(k){var x=enchoFor(k.id,pm);if(!x.days.length)return;any=true;
-    h+='<tr><td>'+esc(kidName(k))+'</td><td class="r num">'+x.days.length+'</td><td class="r num">'+x.units+'</td><td class="r num">'+yen(x.amount)+'</td><td class="hide-s how">'+x.days.map(function(d){return (+d.date.slice(8))+'日 '+esc(d.leave);}).join('、')+'</td></tr>';});
+    h+='<tr><td>'+esc(kidName(k))+'</td><td class="r num">'+x.days.length+'</td><td class="r num">'+x.units+(e.amTo?'<div class="how">朝'+x.am+'・夕'+x.pm+'</div>':'')+'</td><td class="r num">'+yen(x.amount)+(x.capped?'<div class="how">上限</div>':'')+'</td><td class="hide-s how">'+x.days.map(function(d){return (+d.date.slice(8))+'日 '+[d.am?'朝 '+esc(d.come):'',d.pm?'夕 '+esc(d.leave):''].filter(Boolean).join(' ');}).join('、')+'</td></tr>';});
   if(!any)h+='<tr><td colspan="5" class="empty">'+mLabel(pm)+'に延長した日はありません</td></tr>';
   return h+'</tbody></table></div></div>';
 }
 function wireEncho(){
-  $('#esv').onclick=function(){var c=cfg();
-    c.encho={on:$('#eon').checked,from:$('#ef').value||'18:00',step:Math.max(1,Math.round(+$('#es').value||30)),price:Math.max(0,Math.round(+$('#ep').value||0)),cap:Math.max(0,Math.round(+$('#ec').value||0))};
-    saveCfg(c).then(function(){toast('保存しました');render();}).catch(function(e){alert(e.message);});};
+  $('#esv').onclick=function(){var f=$('#eff').value;
+    if(!/^\d{4}-\d{2}$/.test(f)){alert('何月の請求からかを選んでください。');return;}
+    var rule={on:$('#eon').checked,from:$('#ef').value||'18:00',amTo:$('#ea').value||'',step:Math.max(1,Math.round(+$('#es').value||30)),price:Math.max(0,Math.round(+$('#ep').value||0)),cap:Math.max(0,Math.round(+$('#ec').value||0))};
+    load().then(function(){var c=cfg();c.encho=MPCALC.setRule(c.encho,rule,f);return saveCfg(c);})
+      .then(function(){toast(mLabel(f)+'の請求からこの決まりにしました');render();}).catch(function(e){alert(e.message);});};
 }
 
 /* カード払い */
 function cardHTML(){
   var st=S.tui||{},a=st.account||{},fee=st.fee||{};
-  var h='<p class="muted" style="margin-top:0">保護者がカードを1回登録すると、送った請求が支払期日に自動で引き落とされます。お金は園の口座に直接入ります。</p>';
+  var h='<p class="muted" style="margin-top:0">保護者がカードを1回登録すると、送った請求が支払期日に自動で引き落とされます。引き落とせなかったときは、自動でもう一度引き落とすことはしません。保護者に、振込かカードの払い直しをご案内します。お金は園の口座に直接入ります。</p>';
   if(!S.tui)return h+'<div class="card empty">状態を読めませんでした。</div>';
   if(st.practice)h+='<div class="warnbox">いまはお試しの状態です。カードの登録と引き落としは、実際には行われません。</div>';
   if(st.paused)h+='<div class="warnbox">カード払いはただいま止めています。</div>';
   h+='<div class="card"><div class="row"><div><div class="muted">園の Stripe の登録</div><b style="font-size:18px">'+esc(a.state||'未登録')+'</b>'+(a.payouts?'<span class="how">　入金できます</span>':'')+'</div><span class="sp"></span>'
     +(a.state==='有効'?'<button class="btn" id="cdash">Stripe の画面を開く</button>':'<button class="btn pri" id="cgo">'+(a.state==='登録中'?'登録の続きをする':'カード払いを始める')+'</button>')+'</div>'
-    +'<p class="muted" style="margin:10px 0 0">手数料：'+(fee.percent?esc(fee.percent)+'％':fee.yen?'1回 '+yen(fee.yen):'なし')+'（園の入金から差し引きます。保護者には上乗せしません）。このほかに Stripe の決済手数料がかかります。</p></div>';
+    +'<p class="muted" style="margin:10px 0 0">手数料：'+([fee.percent?esc(fee.percent)+'％':'',fee.yen?'1回 '+yen(fee.yen):''].filter(Boolean).join('＋')||'なし')+'（園の入金から差し引きます。保護者には上乗せしません）。このほかに Stripe の決済手数料がかかります。</p></div>';
   var p=(S.pays&&S.pays.payments)||[];
   h+='<div class="card scroll"><h3>'+mLabel(S.month)+'の引き落とし</h3><table class="tbl"><thead><tr><th>名目</th><th class="r">金額</th><th>状態</th><th class="hide-s">日時</th></tr></thead><tbody>';
   if(!p.length)h+='<tr><td colspan="4" class="empty">まだありません</td></tr>';
-  p.forEach(function(x){h+='<tr><td>'+esc(x.name)+'</td><td class="r num">'+yen(x.amount)+'</td><td><span class="pill p-'+(x.status==='支払済'?'入金済':x.status==='失敗'?'失敗':'送付済')+'">'+esc(x.status)+'</span>'+(x.error?'<div class="how">'+esc(x.error)+'</div>':'')+'</td><td class="hide-s how">'+esc(String(x.paidAt||x.at||'').slice(0,16).replace('T',' '))+'</td></tr>';});
+  p.forEach(function(x){h+='<tr><td>'+esc(x.name)+'</td><td class="r num">'+yen(x.amount)+'</td><td><span class="pill p-'+(x.status==='支払済'?'入金済':x.status==='失敗'?'失敗':'送付済')+'">'+esc(x.status)+'</span>'+(x.error?'<div class="how">'+esc(x.error)+'</div>':'')+'</td><td class="hide-s how">'+esc(jstOf(x.paidAt||x.at))+'</td></tr>';});
   return h+'</tbody></table></div>';
 }
 function wireCard(){
@@ -1407,6 +1684,58 @@ function wireCard(){
   var d=$('#cdash');if(d)d.onclick=function(){call('POST','/tuition/connect/dashboard',{}).then(function(j){if(j.url)window.open(j.url,'_blank','noopener');else alert('お試しの状態では、Stripe の画面はありません。');}).catch(function(e){alert(e.message);});};
 }
 
+/* ── 職員（2026-12-20）：足す・直す・止める・パスワードの出し直し。管理者だけ ── */
+function staffHTML(){
+  var L=S.staff,me=(S.me&&S.me.user&&S.me.user.id)||0;
+  var h='<div class="row" style="margin-bottom:10px"><p class="muted" style="margin:0;flex:1">管理者：すべて　／　マネージャー：請求と入金の記録まで　／　一般：登園・降園だけ</p><button class="btn pri" id="sAdd">＋ 職員を足す</button></div>';
+  if(!L)return h+'<div class="card empty">'+esc(S.staffErr||'読み込んでいます…')+'</div>';
+  h+='<div class="card scroll"><table class="tbl stf"><thead><tr><th>お名前</th><th>ログインID</th><th>役職</th><th></th></tr></thead><tbody>';
+  L.forEach(function(u){var self=u.id===me;
+    h+='<tr'+(u.active?'':' style="opacity:.6"')+'><td><b>'+esc(u.name)+'</b>'+(self?'<span class="how">（ご自身）</span>':'')+(u.email?'<div class="how">'+esc(u.email)+'</div>':'')+'</td><td>'+esc(u.loginId)+'<div class="how">最後のログイン '+(u.lastLoginAt?esc(jstOf(u.lastLoginAt)):'まだ')+'</div></td>'
+      +'<td><span style="white-space:nowrap">'+esc(u.role)+'</span>'+(u.active?'':' <span class="pill p-失敗">停止中</span>')+(u.active&&u.mustChange?'<div class="how">初期パスワードのまま</div>':'')+'</td>'
+      +'<td class="r"><div class="row" style="justify-content:flex-end;gap:6px">'
+      +'<button class="btn sm" data-sedit="'+u.id+'">直す</button>'
+      +(self?'':(u.active?' <button class="btn sm" data-sreset="'+u.id+'">パスワードを出し直す</button> <button class="btn sm" data-sstop="'+u.id+'">止める</button>':' <button class="btn sm" data-sgo="'+u.id+'">再開する</button>'))+'</div></td></tr>';});
+  return h+'</tbody></table></div>';
+}
+function loadStaff(){return call('GET','/staff').then(function(j){S.staff=j.staff||[];S.staffErr='';},function(e){S.staff=null;S.staffErr=e.message;}).then(function(){if(S.t&&S.tab==='staff')render();});}
+function wireStaff(){
+  if(!S.staff&&!S.staffErr)loadStaff();
+  var by=function(id){return (S.staff||[]).filter(function(u){return String(u.id)===String(id);})[0];};
+  var each=function(k,fn){[].forEach.call(document.querySelectorAll('['+k+']'),function(b){b.onclick=function(){var u=by(b.getAttribute(k));if(u)fn(u,b);};});};
+  var go=function(b,path,msg){b.disabled=true;call('POST',path).then(function(j){if(j.initialPassword)pwShow(j);else toast(msg);return loadStaff();}).catch(function(e){alert(e.message);b.disabled=false;});};
+  $('#sAdd').onclick=function(){staffModal(null);};
+  each('data-sedit',function(u){staffModal(u);});
+  each('data-sreset',function(u,b){if(confirm(u.name+' さんのパスワードを出し直します。いまのパスワードは使えなくなり、ログイン中の端末もログアウトになります。よろしいですか？'))go(b,'/staff/'+u.id+'/reset-password');});
+  each('data-sstop',function(u,b){if(confirm(u.name+' さんを止めます。すぐにログインできなくなります。記録は残ります。よろしいですか？'))go(b,'/staff/'+u.id+'/stop','止めました');});
+  each('data-sgo',function(u,b){go(b,'/staff/'+u.id+'/resume','再開しました');});
+}
+/* ★初期パスワードはここに1回だけ出す。控える前に消えないよう、外側を押しても閉じない */
+function pwShow(j){
+  var m=modal('<h3>初期パスワード</h3><p>'+esc(j.staff.name)+' さん（ログインID：<b>'+esc(j.staff.loginId)+'</b>）</p><p class="num" id="pwv" style="font-size:24px;letter-spacing:.06em;text-align:center;background:var(--line2);border-radius:12px;padding:14px;user-select:all">'+esc(j.initialPassword)+'</p><p class="muted">'+esc(j.note)+'</p>'
+    +'<div class="row"><span class="sp"></span><button class="btn pri" id="pwok">控えたので閉じる</button></div>');
+  m.onclick=null;m.querySelector('#pwok').onclick=function(){m.remove();};
+}
+function staffModal(u){
+  var isNew=!u,self=u&&S.me&&S.me.user&&u.id===S.me.user.id;
+  var m=modal('<h3>'+(isNew?'職員を足す':'職員を直す')+'</h3><div class="grid2">'
+    +'<div><label for="un">お名前</label><input id="un" maxlength="60" value="'+esc(u?u.name:'')+'" style="width:100%"></div>'
+    +'<div><label for="ul">ログインID（英数字4文字以上）</label><input id="ul" maxlength="60" autocomplete="off" value="'+esc(u?u.loginId:'')+'"'+(isNew?'':' disabled')+' style="width:100%"></div>'
+    +'<div><label for="ur">役職</label><select id="ur"'+(self?' disabled':'')+' style="width:100%">'+['一般','マネージャー','管理者'].map(function(x){return '<option'+((u?u.role:'一般')===x?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div>'
+    +'<div><label for="ue">メール（任意・管理者にはお知らせが届きます）</label><input id="ue" type="email" value="'+esc(u?u.email:'')+'" style="width:100%"></div></div>'
+    +'<div id="um" role="alert" style="color:var(--red-t);min-height:20px;margin-top:8px"></div>'
+    +'<div class="row"><span class="sp"></span><button class="btn" id="ux">やめる</button><button class="btn pri" id="us">'+(isNew?'足す':'保存')+'</button></div>');
+  m.querySelector('#ux').onclick=function(){m.remove();};
+  m.querySelector('#us').onclick=function(){var b=this,d={name:m.querySelector('#un').value,email:m.querySelector('#ue').value};
+    if(!self)d.role=m.querySelector('#ur').value;
+    if(isNew)d.loginId=m.querySelector('#ul').value.trim();
+    b.disabled=true;m.querySelector('#um').textContent='';
+    call(isNew?'POST':'PUT',isNew?'/staff':'/staff/'+u.id,d).then(function(j){m.remove();
+      if(self){S.me.user.name=j.staff.name;sessionStorage.setItem('mpay_me',JSON.stringify(S.me));}
+      if(isNew)pwShow(j);else toast('保存しました');return loadStaff();
+    }).catch(function(e){b.disabled=false;m.querySelector('#um').textContent=e.message;});};
+}
+
 function refresh(){
   if(S.busy)return;S.busy=true;
   $('#app').innerHTML='<div class="empty" style="padding:60px">読み込んでいます…</div>';
@@ -1415,7 +1744,9 @@ function refresh(){
 }
 function start(){
   if(/[?&]connect=/.test(location.search)){S.tab='card';history.replaceState(null,'',location.pathname);}
-  S.month=S.month||thisMonth();refresh();
+  S.month=S.month||thisMonth();
+  if(mustChange()){render();return;}
+  refresh();
 }
 if(S.t)start();else render();
 })();

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>プライバシーポリシー（下書き） | Miralink Pay</title>
+<!-- ★下書き。<mark> のところは決まっていない。弁護士の確認と、安田さんの決定のあとに本文を確定し、
+     この注記・title の「（下書き）」・class="draft" の帯を外す。外すまで、本番の起動のときにログで知らせる（server/src/index.js） -->
+<style>
+body{margin:0;background:#F7F5FC;color:#302449;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:15px;line-height:1.85}
+main{max-width:760px;margin:0 auto;padding:24px 18px 60px}
+.draft{background:#FAEEDA;color:#6B3F08;border-radius:12px;padding:10px 16px;font-weight:700;font-size:13.5px}
+h1{font-size:23px;margin:22px 0 4px}h2{font-size:17px;margin:30px 0 6px;border-left:5px solid #5128C8;padding-left:10px}
+ul,ol{padding-left:1.5em;margin:6px 0}table{width:100%;border-collapse:collapse;background:#fff}
+th,td{border:1px solid #E6E0EF;padding:10px 12px;text-align:left;vertical-align:top;font-size:14px}th{width:32%;background:#F1EDF8}
+mark{background:#FFE9A8;color:inherit;padding:0 4px;border-radius:4px}a{color:#4320A8}
+nav{margin-top:36px;border-top:1px solid #E6E0EF;padding-top:14px;font-size:13px}nav a{margin-right:14px;white-space:nowrap}
+</style>
+</head>
+<body><main>
+<div class="draft">この文面は下書きです。まだ効力はありません。黄色のところは決まりしだい記入します。</div>
+<h1>プライバシーポリシー</h1>
+<p>制定日：<mark>【年月日】</mark></p>
+<p><mark>【運営会社名】</mark>（以下「当社」）は、「Miralink Pay」で扱う個人情報を、次のとおり扱います。</p>
+<h2>1. 園と当社の役割</h2>
+<p>園児と保護者の情報は、園が集めて管理し、当社は園から預かって扱います。情報の訂正や削除のご相談は、まず園へお願いします。職員のアカウントと、当社へのお問い合わせの情報は、<mark>【当社が管理する範囲。弁護士に確認】</mark></p>
+<h2>2. 扱う情報</h2>
+<ul><li>園児：お名前、クラス、登園・降園の時刻</li><li>保護者：お名前、メールアドレス、請求の内容と金額、お支払いの状況、振込の名義、領収書</li>
+<li>カード：ブランド、番号の下4けた、有効期限、Stripe が付ける識別番号。カード番号の全部とセキュリティコードは、当社と園は受け取りません</li>
+<li>職員：お名前、ログインID、役職、メールアドレス</li><li>園：園名、住所、電話番号、振込先の口座</li><li>使った記録：ログインの日時と成否、IPアドレス、操作の記録</li></ul>
+<p>パスワードは、元に戻せない形に変えて保存します。</p>
+<h2>3. 使う目的</h2>
+<ul><li>請求、お支払い、領収書、登園・降園の記録の機能を提供するため</li><li>招待、請求のお知らせ、パスワードの再設定などのメールを送るため</li><li>不正な利用を防ぎ、不具合を調べて直すため</li><li>お問い合わせに答えるため</li></ul>
+<p>広告のためには使いません。</p>
+<h2>4. ほかの会社に預ける情報</h2>
+<table><tr><th>会社</th><th>何のため・何を</th></tr>
+<tr><td>Stripe</td><td>カード払い。カードの情報、保護者のメールアドレス、お支払いの名目（何月分か、園が付けた名前）と金額</td></tr>
+<tr><td>Railway</td><td>サーバとデータベース。本サービスに保存する情報のすべて</td></tr>
+<tr><td>Resend</td><td>メールの送信。あて先のメールアドレスと本文</td></tr>
+<tr><td>Anthropic</td><td>振込がどのご家庭からかを推定する機能（園が使ったときだけ）。振込の名義・日付・金額と、保護者のお名前・未納の月と額。園児のお名前とメールアドレスは送りません</td></tr>
+<tr><td>Google</td><td>画面の文字（フォント）の配信。画面を開いた端末のIPアドレスなど</td></tr></table>
+<p>これらの会社は外国にあるか、外国のサーバを使うことがあります。保存する国と、法律上必要な説明：<mark>【サーバの地域と、外国の制度の説明。契約のあとに記入】</mark></p>
+<p>このほか、法令で求められたときを除き、ご本人の同意なくほかの人に渡しません。</p>
+<h2>5. 残しておく期間</h2>
+<p>請求、お支払い、領収書の記録：<mark>【期間。7年の案】</mark>。そのほかの情報と、園が解約したあとの扱い：<mark>【期間と消し方】</mark></p>
+<h2>6. 端末に残すもの</h2>
+<p>ログインを続けるための情報を、ブラウザに一時的に保存します。ブラウザのタブを閉じると消えます。広告のための追跡はしません。</p>
+<h2>7. 安全のためにしていること</h2>
+<ul><li>通信の暗号化</li><li>園ごと・ご家庭ごとに見られる範囲を分けること</li><li>職員の役職によって、できることを分けること</li><li>ログインの失敗が続いたときの一時的な制限</li></ul>
+<h2>8. 見る・直す・消すなどのご請求</h2>
+<p>園児と保護者の情報は、園へお申し出ください。当社へのご請求の窓口と手続き：<mark>【窓口・本人確認の方法・手数料】</mark></p>
+<h2>9. 変更</h2><p>この方針を変えるときは、前もって画面やメールでお知らせします。</p>
+<h2>お問い合わせ</h2><p><mark>【運営会社名】</mark>　代表者：<mark>【氏名】</mark>　住所：<mark>【住所】</mark>　<mark>【メールアドレス】</mark></p>
+<nav><a href="terms.html">利用規約</a><a href="privacy.html">プライバシーポリシー</a><a href="tokushoho.html">特定商取引法に基づく表記</a></nav>
+</main></body></html>
