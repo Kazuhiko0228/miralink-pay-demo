@@ -1573,7 +1573,7 @@ function kidsHTML(){
   h+='<div class="card scroll"><table class="tbl"><thead><tr><th>お子さま</th><th>クラス</th><th>保護者</th><th class="hide-s">メール</th><th>毎月の集金</th><th></th></tr></thead><tbody>';
   list.forEach(function(k){var mine=its.filter(function(it){return itemFor(it,k);}),sum=mine.reduce(function(a,it){return a+(+it.price||0);},0);
     h+='<tr><td><b>'+esc(kidName(k))+'</b>'+(k.temp?'<span class="src t">一時保育の子</span>':'')+'</td><td>'+esc(k.klass||'')+'</td><td>'+esc(k.name||'')+'</td><td class="hide-s">'+esc(k.email||'')+'</td>'
-      +'<td><span class="num">'+yen(sum)+'</span><div class="how">'+esc(mine.map(function(it){return it.name;}).join('・')||'なし')+'</div></td><td class="r"><button class="btn sm" data-kedit="'+esc(k.id)+'">直す</button></td></tr>';});
+      +'<td><span class="num">'+yen(sum)+'</span><div class="how">'+esc(mine.map(function(it){return it.name;}).join('・')||'なし')+'</div></td><td class="r"><button class="btn sm" data-kedit="'+esc(k.id)+'">修正</button></td></tr>';});
   h+='</tbody></table></div>'
     +'<div class="card"><h3>保護者にお支払いページを案内する</h3><p class="muted">メールアドレスの入っているご家庭に、パスワードを決めるリンクを送ります（7日間有効）。決めたメールとパスワードで、お支払いページに入れます。</p>'
     +'<button class="btn" id="kInv">まだのご家庭に案内を送る</button><div id="kInvMsg" class="muted" style="margin-top:8px"></div></div>';
@@ -1629,14 +1629,14 @@ function wireKids(){
 function itemsHTML(){
   var c=cfg();
   var h='<p class="muted" style="margin-top:0">請求を作るときに入る項目です。集め方は3つ：<b>毎月</b>（給食費・教材費・布団のリース代など）／<b>1回だけ</b>（入園料・制服・行事・アルバムなど）／<b>使った分</b>（一時保育・土曜保育・延長のおやつなど。前の月に使った日数 × 1日の金額）。延長保育は「延長保育」で時間ごとに数えます。</p>'
-    +'<div class="card scroll"><table class="tbl"><thead><tr><th>項目</th><th class="r">金額</th><th>いつ</th><th>区分</th><th>かかる子</th><th></th></tr></thead><tbody>';
+    +'<div class="card scroll"><table class="tbl"><thead><tr><th>項目</th><th class="r">金額</th><th>いつ</th><th>区分</th><th>対象の子</th><th></th></tr></thead><tbody>';
   if(!c.items.length)h+='<tr><td colspan="6" class="empty">まだありません</td></tr>';
   c.items.forEach(function(it,i){var nx=MPCALC.priceAt(it,S.month)!==(+it.price||0);
     h+='<tr><td>'+esc(it.name)+'</td><td class="r num">'+(it.every==='use'?'1日 ':'')+yen(it.price)+(Array.isArray(it.prices)&&it.prices.length>1?'<div class="how">'+(nx?esc(mLabel(it.prices[it.prices.length-1].from))+'の請求から（'+mLabel(S.month)+'は '+yen(MPCALC.priceAt(it,S.month))+'）':esc(mLabel(it.prices[it.prices.length-1].from))+'の請求から')+'</div>':'')+'</td>'
     +'<td>'+(it.every==='once'?mLabel(it.month||'')+'だけ':it.every==='use'?'使った分<div class="how">'+esc(MPCALC.COUNT[it.count||'mark'])+'</div>':'毎月')+'</td>'
     +'<td>'+kbSelect('data-ikb="'+i+'" style="width:auto"',it.kubun,1)+'</td>'
     +'<td>'+(Array.isArray(it.kids)?'<span class="pill p-一部入金">'+esc(itemWho(it))+'</span>':'<span class="muted">'+esc(itemWho(it))+'</span>')+'</td>'
-    +'<td class="r" style="white-space:nowrap"><button class="btn sm" data-ipr="'+i+'">金額を変える</button> <button class="btn sm" data-ito="'+i+'">かかる子を選ぶ</button> <button class="btn sm" data-idel="'+i+'">消す</button></td></tr>';});
+    +'<td class="r" style="white-space:nowrap"><button class="btn sm" data-ipr="'+i+'">金額を変える</button> <button class="btn sm" data-ito="'+i+'">対象の子を選ぶ</button> <button class="btn sm" data-idel="'+i+'">消す</button></td></tr>';});
   h+='</tbody></table></div><div class="card"><h3>項目を足す</h3><div class="grid2">'
     +'<div><label for="in">項目の名前</label><input id="in" placeholder="例：保育料・給食費・遠足代" style="width:100%"></div>'
     +'<div><label for="ip">金額（円）</label><input id="ip" type="number" min="1" style="width:100%"></div>'
@@ -1644,7 +1644,7 @@ function itemsHTML(){
     +'<div id="imw" hidden><label for="im">どの月の請求に入れるか</label><input id="im" type="month" value="'+S.month+'" style="width:100%"></div>'
     +'<div id="icw" hidden><label for="ic">数える日</label><select id="ic" style="width:100%"><option value="mark">先生が「登園・降園」で印を付けた日（一時保育など）</option><option value="sat">土曜に来た日（土曜保育）</option><option value="encho">延長した日（延長のおやつ・軽食）</option></select></div>'
     +'<div><label for="ik">区分（無償化）</label>'+kbSelect('id="ik" style="width:100%"','')+'</div></div>'
-    +'<button class="btn pri" id="iadd2" style="margin-top:10px">足す</button><p class="muted" style="margin:6px 0 0">毎月・1回だけの項目は在園の子全員にかかります。クラスや年齢で違うときは「かかる子を選ぶ」で分けてください（クラスごとにまとめて選べます）。一時保育の子には、選んだときだけかかります。</p></div>'
+    +'<button class="btn pri" id="iadd2" style="margin-top:10px">足す</button><p class="muted" style="margin:6px 0 0">毎月・1回だけの項目は在園の子全員にかかります。クラスや年齢で違うときは「対象の子を選ぶ」で分けてください（クラスごとにまとめて選べます）。一時保育の子には、選んだときだけかかります。</p></div>'
     +bankCardHTML()+schoolInfoHTML()
     +'<div class="card"><h3>支払期日</h3><div class="row"><label for="dd" style="margin:0">請求する月の</label><input id="dd" type="number" min="1" max="31" value="'+c.dueDay+'" style="width:80px"><span>日</span><button class="btn" id="dds">保存</button></div>'
     +'<p class="muted" style="margin:6px 0 0">カードを登録したご家庭は、この日に自動で引き落とされます。</p></div>'
@@ -1688,12 +1688,12 @@ function priceModal(i){
     load().then(function(){var c=cfg(),t=c.items.filter(function(x){return x.id===it.id;})[0];if(!t)return null;MPCALC.setPrice(t,v,f);return saveCfg(c);})
       .then(function(){m.remove();toast(mLabel(f)+'の請求から '+yen(v)+' にしました');render();}).catch(function(e){alert(e.message);});};
 }
-/* かかる子を選ぶ窓。クラスごとに並べ、クラスをまとめて選べる */
+/* 対象の子を選ぶ窓。クラスごとに並べ、クラスをまとめて選べる */
 function itemToModal(i){
   var c=cfg(),it=c.items[i];if(!it)return;
   var list=kids(),on={},all=!Array.isArray(it.kids),byK={},order=[];
   list.forEach(function(k){on[String(k.id)]=itemFor(it,k);var kl=k.klass||'クラスなし';if(!byK[kl]){byK[kl]=[];order.push(kl);}byK[kl].push(k);});
-  var m=modal('<h3>'+esc(it.name)+'　かかる子</h3><div class="muted">'+yen(it.price)+'・'+(it.every==='once'?mLabel(it.month||'')+'だけ':'毎月')+'。これから作る請求に効きます（作った請求は「明細」で直せます）。</div>'
+  var m=modal('<h3>'+esc(it.name)+'　対象の子</h3><div class="muted">'+yen(it.price)+'・'+(it.every==='once'?mLabel(it.month||'')+'だけ':'毎月')+'。これから作る請求に効きます（作った請求は「明細」で直せます）。</div>'
     +'<div class="row" style="margin-top:10px"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="radio" name="ito" value="all"'+(all?' checked':'')+'>全員（あとから入園した子にもかかる）</label>'
     +'<label style="margin:0;display:flex;gap:6px;align-items:center"><input type="radio" name="ito" value="pick"'+(all?'':' checked')+'>選んだ子だけ</label></div>'
     +'<div id="itoL" style="margin-top:8px;max-height:52vh;overflow:auto"></div>'
@@ -1829,7 +1829,7 @@ function staffHTML(){
     h+='<tr'+(u.active?'':' style="opacity:.6"')+'><td><b>'+esc(u.name)+'</b>'+(self?'<span class="how">（ご自身）</span>':'')+(u.email?'<div class="how">'+esc(u.email)+'</div>':'')+'</td><td>'+esc(u.loginId)+'<div class="how">最後のログイン '+(u.lastLoginAt?esc(jstOf(u.lastLoginAt)):'まだ')+'</div></td>'
       +'<td><span style="white-space:nowrap">'+esc(u.role)+'</span>'+(u.active?'':' <span class="pill p-失敗">停止中</span>')+(u.active&&u.mustChange?'<div class="how">初期パスワードのまま</div>':'')+'</td>'
       +'<td class="r"><div class="row" style="justify-content:flex-end;gap:6px">'
-      +'<button class="btn sm" data-sedit="'+u.id+'">直す</button>'
+      +'<button class="btn sm" data-sedit="'+u.id+'">修正</button>'
       +(self?'':(u.active?' <button class="btn sm" data-sreset="'+u.id+'">パスワードを出し直す</button> <button class="btn sm" data-sstop="'+u.id+'">止める</button>':' <button class="btn sm" data-sgo="'+u.id+'">再開する</button>'))+'</div></td></tr>';});
   return h+'</tbody></table></div>';
 }
