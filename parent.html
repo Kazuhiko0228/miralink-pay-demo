@@ -200,11 +200,11 @@
       fam.forEach(function(id){var r=((db.state.invoices||{})[pk]||{})[id];if(!r||r.status!=='送付済')return;var left=(+r.total||0)-(r.paidPart||[]).reduce(function(a,x){return a+(+x.amt||0);},0);if(left<=0)return;
         ids.push(id);amt+=left;r.status='入金済';r.payMethod='カード';r.paidAt=today;});
       if(!ids.length)return [404,{error:'お支払いの済んでいないご請求はありません',code:'nothing'}];
-      var np={id:db.nextId++,kind:'請求書',month:pk,childIds:ids,name:(+pk.slice(5))+'月分 保育料など',amount:amt,status:'支払済',at:today+'T10:00'};db.payments.push(np);save(db);
+      var np={id:db.nextId++,kind:'請求書',month:pk,childIds:ids,name:(+pk.slice(5))+'月分 保育料など',amount:amt,status:'支払済',self:true,at:today+'T10:00'};db.payments.push(np);save(db);
       return [200,{practice:true,payment:np}];}
     var mm=p.match(/^\/parent\/tuition\/payments\/(\d+)\/pay$/);
     if(mm){var row=db.payments.filter(function(x){return String(x.id)===mm[1];})[0];if(!row)return [404,{error:'見つかりません'}];
-      row.status='支払済';row.error='';save(db);return [200,{practice:true}];}
+      row.status='支払済';row.error='';row.self=true;save(db);return [200,{practice:true}];}
     return [404,{error:'見本では使えない操作です'}];
   }
   var realFetch=window.fetch;
@@ -547,7 +547,8 @@ function leftOf(r){return r.status==='送付済'?Math.max(0,(+r.total||0)-partSu
 function addDays(iso,n){var d=new Date(String(iso).slice(0,10)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function shukin(){var t=(S.data&&S.data.settings)||{};return (t.shukin&&typeof t.shukin==='object')?t.shukin:{};}
 function pState(b){var r=b.r,p=payFor(b.mk,b.cid),tui=S.tui||{};
-  if(r.status==='入金済')return r.payMethod==='カード'?{k:'ok',t:'引落済'}:{k:'ok',t:'お支払い済'};
+  /* ★保護者が自分でカードで払った月（いまカードで払う・払い直し）は「引落」ではないので「お支払い済（カード）」（2026-12-20 安田さん） */
+  if(r.status==='入金済')return r.payMethod==='カード'?{k:'ok',t:p&&p.self?'お支払い済（カード）':'引落済'}:{k:'ok',t:'お支払い済'};
   if(p&&p.status==='失敗'){var td=+shukin().transferDays||7,from=String(p.failedAt||p.updatedAt||p.at||'').slice(0,10)||new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
     return {k:'ng',t:'引落不可',bank:true,until:addDays(from,td)};}
   if(p&&p.status==='処理中')return {k:'wait',t:'引落中'};

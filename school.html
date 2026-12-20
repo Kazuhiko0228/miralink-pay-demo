@@ -200,11 +200,11 @@
       fam.forEach(function(id){var r=((db.state.invoices||{})[pk]||{})[id];if(!r||r.status!=='送付済')return;var left=(+r.total||0)-(r.paidPart||[]).reduce(function(a,x){return a+(+x.amt||0);},0);if(left<=0)return;
         ids.push(id);amt+=left;r.status='入金済';r.payMethod='カード';r.paidAt=today;});
       if(!ids.length)return [404,{error:'お支払いの済んでいないご請求はありません',code:'nothing'}];
-      var np={id:db.nextId++,kind:'請求書',month:pk,childIds:ids,name:(+pk.slice(5))+'月分 保育料など',amount:amt,status:'支払済',at:today+'T10:00'};db.payments.push(np);save(db);
+      var np={id:db.nextId++,kind:'請求書',month:pk,childIds:ids,name:(+pk.slice(5))+'月分 保育料など',amount:amt,status:'支払済',self:true,at:today+'T10:00'};db.payments.push(np);save(db);
       return [200,{practice:true,payment:np}];}
     var mm=p.match(/^\/parent\/tuition\/payments\/(\d+)\/pay$/);
     if(mm){var row=db.payments.filter(function(x){return String(x.id)===mm[1];})[0];if(!row)return [404,{error:'見つかりません'}];
-      row.status='支払済';row.error='';save(db);return [200,{practice:true}];}
+      row.status='支払済';row.error='';row.self=true;save(db);return [200,{practice:true}];}
     return [404,{error:'見本では使えない操作です'}];
   }
   var realFetch=window.fetch;
