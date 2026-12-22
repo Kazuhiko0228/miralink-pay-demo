@@ -1042,7 +1042,12 @@ function billHTML(){
     +(nIss?'<button class="btn" id="certAll">提供証明書をまとめて印刷（'+nIss+'件）</button>':'')
     +(isMgr()?'<button class="btn" id="pastBtn">過去の請求・入金を登録</button>':'')
     +'<span class="muted">支払期日：毎月 '+c.dueDay+' 日</span></div>'
-    +'<p class="muted" style="margin:8px 0 0">① 作成すると、子どもごとの金額が下の一覧に入ります。「明細」で確かめて直せます（保護者にはまだ届きません）。<br>② 「発行する」を押すと、保護者のお支払いページに届きます。'+(c.billMail?'ご家庭に1通ずつ、お知らせのメールも送ります。':'お知らせのメールは送らない設定です（「集金の種類」の下で変えられます）。')+'カードを登録したご家庭は '+md(dd)+' に自動で引き落とされます。</p></div>';
+    /* ★前の①②の文は「何を押すと何が起きるか」が分からなかった（2026-12-22 安田さん「何を言っているかわからない」）。押す順に、ボタンの名前で書く */
+    +'<div class="muted" style="margin:10px 0 0"><b>請求書を送る手順</b><ol style="margin:4px 0 0;padding-left:22px">'
+    +'<li>「'+(thisM?'今月':mLabel(mk))+'の請求書を作成する」を押すと、「集金の種類」で決めた金額で、お子さまごとの請求書ができます。<b>この時点では保護者に届きません。</b></li>'
+    +'<li>下の一覧の「明細」で金額を確かめます。違っていたらその場で直せます。</li>'
+    +'<li>「作成した請求書を発行する」を押すと、保護者のスマホのお支払いページに届きます。'+(c.billMail?'あわせて、ご家庭にお知らせのメールが1通ずつ届きます。':'お知らせのメールは送らない設定です（「集金の種類」で変えられます）。')+'</li>'
+    +'<li>カードを登録したご家庭は、支払期日の '+md(dd)+' に自動で引き落とされます。現金・振込のご家庭は、受け取ったら「支払いを記録」で記録します。</li></ol></div></div>';
   h+=mailHTML(mk);
   h+='<div class="card scroll"><table class="tbl"><thead><tr><th>お子さま</th><th class="hide-s">クラス</th><th class="r">金額</th><th>発行</th><th>支払い</th><th></th></tr></thead><tbody>';
   order.forEach(function(f){var g=groups[f];
