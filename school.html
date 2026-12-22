@@ -695,7 +695,8 @@ var ICON={
   staff:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6.5 7-6.5s7 2.9 7 6.5"/>',
   card:'<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/>'
 };
-var TABS=[['bill','集金','#5128C8','#EEE7FB'],['nyukin','入金の確認','#8A5A00','#FBF1DD'],['touen','登園・降園','#0B5F8F','#E3F1F9'],['kids','園児と家族','#5365EC','#ECEEFE'],['items','集金の種類','#CA3589','#FBEAF3'],['encho','延長保育','#286653','#E6F2EE'],['year','年間のまとめ','#3D5A80','#E5ECF5'],['card','カード払い','#227B7A','#E3F3F2'],['staff','職員','#7A4B2A','#F6ECE3']];
+/* 2026-12-22 安田さん「売上に変更」：いちばん上の画面の名前（メニュー・見出し）は「売上」。保存値の bill はそのまま */
+var TABS=[['bill','売上','#5128C8','#EEE7FB'],['nyukin','入金の確認','#8A5A00','#FBF1DD'],['touen','登園・降園','#0B5F8F','#E3F1F9'],['kids','園児と家族','#5365EC','#ECEEFE'],['items','集金の種類','#CA3589','#FBEAF3'],['encho','延長保育','#286653','#E6F2EE'],['year','年間のまとめ','#3D5A80','#E5ECF5'],['card','カード払い','#227B7A','#E3F3F2'],['staff','職員','#7A4B2A','#F6ECE3']];
 /* 請求・入金は管理者とマネージャーだけが見られる（サーバの権限と同じ）。一般の職員には登園・降園だけを出す。
    以前は請求の画面も出ていて、中身を読めないのに「¥0」「未作成」と見えていた */
 function isMgr(){var r=S.me&&S.me.user&&S.me.user.role;return r==='管理者'||r==='マネージャー';}
@@ -1028,7 +1029,7 @@ function billHTML(){
   list.forEach(function(k){var r=invOf(mk,k.id);if(!r){nNone++;return;}var v=totalOf(r);
     if(r.status==='未発行'){nDraft++;return;}nIss++;tot+=v;if(r.status==='入金済')paid+=v;else{paid+=paidSum(r);open+=leftOf(r);nOpen++;}});
   var dd=dueOf(mk);
-  var h='<div class="hero"><div class="ttl"><h2>'+mLabel(mk)+'の集金</h2><span class="duechip">'+(+dd.slice(5,7))+'/'+(+dd.slice(8,10))+' 引落予定</span><div class="mv"><button id="mPrev" aria-label="前の月">‹ 前の月</button><button id="mNext" aria-label="次の月">次の月 ›</button></div></div>'
+  var h='<div class="hero"><div class="ttl"><h2>'+mLabel(mk)+'の売上</h2><span class="duechip">'+(+dd.slice(5,7))+'/'+(+dd.slice(8,10))+' 引落予定</span><div class="mv"><button id="mPrev" aria-label="前の月">‹ 前の月</button><button id="mNext" aria-label="次の月">次の月 ›</button></div></div>'
     /* 2026-12-22 安田さん：「請求額合計」→「今月の売上」。件数の段（必要発行・発行済み・未発行）は外し、一覧の「発行」の列で1人ずつ見る */
     +'<div class="sum"><div><small>'+(mk===today().slice(0,7)?'今月の売上':mLabel(mk)+'の売上')+'</small><b class="num">'+yen(tot)+'</b></div><div><small>入金済</small><b class="num">'+yen(paid)+'</b></div>'
     +'<div class="'+(open?'warn':'')+'"><small>未入金額（'+nOpen+'件）</small><b class="num">'+yen(open)+'</b></div></div>'
@@ -1860,7 +1861,7 @@ function itemsHTML(){
     +'<p class="muted" style="margin:6px 0 0">カードを登録したご家庭は、この日に自動で引き落とされます。</p></div>'
     +'<div class="card"><h3>無償化の区分と提供証明書</h3><p class="muted" style="margin-top:0">項目ごとに「利用料（無償化の対象）」か「実費（対象外）」を選ぶと、請求書・領収書・提供証明書で分けて出ます。給食費・教材費・行事費などは、ふつう実費です。どれが対象になるかは、園の種類と自治体で違うので、自治体の案内で確かめてから選んでください。</p>'
     +'<div class="row"><label for="mcap" style="margin:0">無償化の月の上限</label><input id="mcap" type="number" min="0" value="'+c.mushoCap+'" style="width:120px"><span>円（0は書かない）</span><button class="btn" id="mcs">保存</button></div>'
-    +'<p class="muted" style="margin:6px 0 0">提供証明書に「上限までの額」として載せます。提供証明書は「集金」の各月と「明細」から印刷できます。</p></div>';
+    +'<p class="muted" style="margin:6px 0 0">提供証明書に「上限までの額」として載せます。提供証明書は「売上」の各月と「明細」から印刷できます。</p></div>';
   return h;
 }
 function wireItems(){
