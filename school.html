@@ -696,7 +696,8 @@ var ICON={
   card:'<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/>'
 };
 /* 2026-12-22 安田さん「売上に変更」：いちばん上の画面の名前（メニュー・見出し）は「売上」。保存値の bill はそのまま */
-var TABS=[['bill','売上','#5128C8','#EEE7FB'],['nyukin','入金の確認','#8A5A00','#FBF1DD'],['touen','登園・降園','#0B5F8F','#E3F1F9'],['kids','園児と家族','#5365EC','#ECEEFE'],['items','集金の種類','#CA3589','#FBEAF3'],['encho','延長保育','#286653','#E6F2EE'],['year','年間のまとめ','#3D5A80','#E5ECF5'],['card','カード払い','#227B7A','#E3F3F2'],['staff','職員','#7A4B2A','#F6ECE3']];
+/* 2026-12-22 安田さん「入金の確認は売上のところに入れ込めたらベスト」：メニューから外し、売上の画面の一覧の下に出す（nyukinHTML(true)） */
+var TABS=[['bill','売上','#5128C8','#EEE7FB'],['touen','登園・降園','#0B5F8F','#E3F1F9'],['kids','園児と家族','#5365EC','#ECEEFE'],['items','集金の種類','#CA3589','#FBEAF3'],['encho','延長保育','#286653','#E6F2EE'],['year','年間のまとめ','#3D5A80','#E5ECF5'],['card','カード払い','#227B7A','#E3F3F2'],['staff','職員','#7A4B2A','#F6ECE3']];
 /* 請求・入金は管理者とマネージャーだけが見られる（サーバの権限と同じ）。一般の職員には登園・降園だけを出す。
    以前は請求の画面も出ていて、中身を読めないのに「¥0」「未作成」と見えていた */
 function isMgr(){var r=S.me&&S.me.user&&S.me.user.role;return r==='管理者'||r==='マネージャー';}
@@ -709,6 +710,7 @@ function render(){
   if(!S.t){app.innerHTML=loginHTML();wireLogin();return;}
   if(mustChange()){app.innerHTML=firstPwHTML();wireFirstPw();return;}
   var me=S.me||{},t=me.tenant||{},tabs=tabsOf(),cur=tabs.filter(function(x){return x[0]===S.tab;})[0];
+  if(S.tab==='nyukin')S.tab='bill';
   if(!cur){cur=tabs[0];S.tab=cur[0];}
   app.innerHTML='<div class="shell" id="shell"><aside class="sidebar"><div class="brand"><img src="img/logo_miralink.png" alt="Miralink"><span class="prod">Pay・集金</span>'
     +'<div class="sch">'+esc(t.name||'')+'</div></div><nav class="nav" aria-label="メニュー">'
@@ -1032,9 +1034,9 @@ function billHTML(){
   var h='<div class="hero"><div class="ttl"><h2>'+mLabel(mk)+'の売上</h2><span class="duechip">'+(+dd.slice(5,7))+'/'+(+dd.slice(8,10))+' 引落予定</span><div class="mv"><button id="mPrev" aria-label="前の月">‹ 前の月</button><button id="mNext" aria-label="次の月">次の月 ›</button></div></div>'
     /* 2026-12-22 安田さん：「請求額合計」→「今月の売上」。件数の段（必要発行・発行済み・未発行）は外し、一覧の「発行」の列で1人ずつ見る */
     +'<div class="sum"><div><small>'+(mk===today().slice(0,7)?'今月の売上':mLabel(mk)+'の売上')+'</small><b class="num">'+yen(tot)+'</b></div><div><small>入金済</small><b class="num">'+yen(paid)+'</b></div>'
-    +'<div class="'+(open?'warn':'')+'"><small>未入金額（'+nOpen+'件）</small><b class="num">'+yen(open)+'</b></div></div>'
+    +'<div class="'+(open?'warn':'')+'" id="goNyukin" role="button" tabindex="0" style="cursor:pointer" title="下の「入金の確認」へ"><small>未入金額（'+nOpen+'件）↓</small><b class="num">'+yen(open)+'</b></div></div>'
     +'</div>';
-  if(!list.length)return h+'<div class="card empty">在園の園児がまだいません。「園児と家族」から入れてください。</div>';
+  if(!list.length)return h+'<div class="card empty">在園の園児がまだいません。「園児と家族」から入れてください。</div>'+nyukinHTML(true);
   if(!c.items.length&&!c.encho.on)h+='<div class="note">はじめに「集金の種類」で保育料などの金額を決めると、この月の請求をまとめて作れます。</div>';
   var thisM=mk===today().slice(0,7);
   h+='<div class="card"><div class="row"><button class="btn pri" id="mk"'+(nNone?'':' disabled')+'>'+(thisM?'今月':mLabel(mk))+'の請求書を作成する（'+nNone+'人）</button>'
@@ -1063,7 +1065,7 @@ function billHTML(){
         +(r&&((r.status==='入金済'&&r.payMethod!=='カード')||(r.status==='送付済'&&(paidSum(r)||r.payFail)))?' <button class="btn sm" data-unpaid="'+esc(k.id)+'">取り消す</button>':'')
         +'</td></tr>';});
   });
-  return h+'</tbody></table></div>';
+  return h+'</tbody></table></div>'+nyukinHTML(true);
 }
 function newRow(mk,k){
   var c=cfg(),ex=MPCALC.linesFor(k,mk,c,S.data[TK]);
@@ -1273,6 +1275,8 @@ function wireBill(){
       S.lastMail=j;mr.disabled=false;mailLater();
     }).catch(function(e){alert(e.message);mr.disabled=false;});};
   var pb=$('#pastBtn');if(pb)pb.onclick=function(){pastModal();};
+  var gn=$('#goNyukin');if(gn)gn.onclick=gn.onkeydown=function(e){if(e&&e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;var t=$('#nyukinSec');if(t)t.scrollIntoView({behavior:'smooth'});};
+  wireNyukin();
   var ca=$('#certAll');if(ca)ca.onclick=function(){certPrint(mk,billKids(mk).filter(function(k){var r=invOf(mk,k.id);return r&&r.status!=='未発行';}).map(function(k){return String(k.id);}));};
   document.querySelectorAll('[data-open]').forEach(function(x){x.onclick=function(){invModal(mk,x.getAttribute('data-open'));};});
   document.querySelectorAll('[data-paid]').forEach(function(x){x.onclick=function(){paidModal(mk,x.getAttribute('data-paid'));};});
@@ -1607,9 +1611,11 @@ function allocText(res){
   return res.used.map(function(u){return (+u.mk.slice(5,7))+'月 '+esc(kidName(kidById(u.id)))+' '+yen(u.amt)+(u.full?'（済）':'（一部）');}).join('、')
     +(res.excess>0?'　<b style="color:var(--red-t)">多い分 '+yen(res.excess)+' はどの請求にも充てません</b>':'');
 }
-function nyukinHTML(){
+function nyukinHTML(emb){
   var F=famDue(),sum=0,nOver=0;F.forEach(function(f){sum+=f.total;if(f.over)nOver++;});
-  var h='<div class="hero"><div class="ttl"><h2>入金の確認</h2></div><div class="sum"><div class="'+(sum?'warn':'')+'"><small>まだのご請求（月をまたいだ合計）</small><b class="num">'+yen(sum)+'</b></div>'
+  /* 売上の画面の中に出すとき（emb）は、紫の帯を重ねず見出しと数字だけ。月をまたいだ全部のまだの分を出す */
+  var h=emb?'<div id="nyukinSec" style="margin:28px 0 12px;scroll-margin-top:80px"><h2 style="margin:0;font-size:20px">入金の確認</h2>'
+    +'<div class="muted" style="margin-top:4px">すべての月のまだのご請求：<b class="num">'+yen(sum)+'</b>（'+F.length+'ご家庭'+(nOver?'・期日すぎ '+nOver+'ご家庭':'')+'）</div></div>':'<div class="hero"><div class="ttl"><h2>入金の確認</h2></div><div class="sum"><div class="'+(sum?'warn':'')+'"><small>まだのご請求（月をまたいだ合計）</small><b class="num">'+yen(sum)+'</b></div>'
     +'<div><small>まだのご家庭</small><b class="num">'+F.length+'件</b></div><div class="'+(nOver?'warn':'')+'"><small>支払期日を過ぎたご家庭</small><b class="num">'+nOver+'件</b></div></div></div>';
   h+='<div class="card"><h3 style="margin:0 0 4px">銀行の明細から入金を当てる</h3>'
     +'<div class="muted">ネットバンキングで書き出した明細（CSV）を入れると、入金の行ごとに「どのご家庭の支払いか」を当てます。前に確かめた振込名義はそのまま当て、分からない行だけ SI が候補を出します。<b>入金済になるのは、チェックして「記録する」を押したものだけです。</b>明細のファイルはこの画面の中で読み、送りません。</div>'
