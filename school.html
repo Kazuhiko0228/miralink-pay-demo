@@ -317,8 +317,9 @@ label{display:block;font-size:13px;font-weight:700;color:var(--tx2);margin:8px 0
 .hero .mv button:hover{background:rgba(255,255,255,.24)}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
 .sum div{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:10px 14px}
-.sum small{display:block;font-size:12px;opacity:.9}
-.sum b{font-size:24px}
+/* ★見出しの文字が小さく読みにくかった（2026-12-22 安田さん「文字は大きくする」）。12px→15px・金額 24px→28px */
+.sum small{display:block;font-size:15px;font-weight:700;opacity:.95}
+.sum b{font-size:28px}
 .sum.cnt{margin-top:8px}.sum.cnt b{font-size:20px}
 .duechip{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:3px 12px;font-weight:700;font-size:13.5px}
 .sum .warn{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5)}
@@ -1241,12 +1242,18 @@ function wireBill(){
   var sa=$('#sendAll');if(sa)sa.onclick=function(){
     var ids=kids().filter(function(k){var r=invOf(mk,k.id);return r&&r.status==='未発行';});
     var zero=ids.filter(function(k){return totalOf(invOf(mk,k.id))<=0;});
-    if(!confirm(ids.length+'件の請求書を発行して、保護者のお支払いページに届けます。'+(cfg().billMail?'ご家庭にお知らせのメールも送ります。':'')+'発行したあとは金額を直せません。'+(zero.length?'\n（金額が0円の'+zero.length+'件は発行しません）':'')+'\nよろしいですか？'))return;
+    var go=ids.filter(function(k){return totalOf(invOf(mk,k.id))>0;}),sum=go.reduce(function(a,k){return a+totalOf(invOf(mk,k.id));},0);
+    if(!go.length){alert('金額が0円の請求は送れません。');return;}
+    askModal(mLabel(mk)+'の請求書を送ってよいですか？',
+      '<p style="margin:0">'+go.length+'件・合計 <b class="num">'+yen(sum)+'</b> を発行して、保護者に送ります。</p>'
+      +'<div class="tmlog" style="margin-top:8px;max-height:220px;overflow:auto">'+go.map(function(k){return '<div>'+esc(kidName(k))+'<span class="muted">（'+esc(k.name||'')+' 様）</span>　<b class="num">'+yen(totalOf(invOf(mk,k.id)))+'</b></div>';}).join('')+'</div>'
+      +(zero.length?'<p class="muted" style="margin:6px 0 0">金額が0円の'+zero.length+'件は送りません。</p>':'')+sendNote(),
+      '発行して送る（'+go.length+'件）',function(){
     sa.disabled=true;
     load().then(function(){var all=invAll(),n=0;ids.forEach(function(k){var r=all[mk]&&all[mk][String(k.id)];
       if(r&&r.status==='未発行'&&totalOf(r)>0){r.status='送付済';r.issuedAt=r.issuedAt||today();r.sentAt=today();r.total=totalOf(r);n++;}});
       return save('invoices',all).then(function(){toast(mailToast(n));render();mailLater();});
-    }).catch(function(e){alert(e.message);sa.disabled=false;});};
+    }).catch(function(e){alert(e.message);sa.disabled=false;});});};
   var mr=$('#mailRe');if(mr)mr.onclick=function(){mr.disabled=true;
     call('POST','/bill-mails/retry',{month:mk}).then(function(j){
       toast(j.off?'お知らせメールは送らない設定です':j.queued?j.queued+'通を送っています':'送れるご家庭がありません（アカウントの案内が先です）');
@@ -1262,6 +1269,18 @@ function wireBill(){
     var r=JSON.parse(JSON.stringify(invOf(mk,x.getAttribute('data-unpaid'))));r.status='送付済';r.paidAt='';delete r.payMethod;delete r.paidPart;
     saveInv(mk,x.getAttribute('data-unpaid'),r).then(function(){toast('取り消しました');render();}).catch(function(e){alert(e.message);});};});
 }
+/* 送る前の確かめ（2026-12-22 安田さん「送っていいですか、みたいなポップアップをボタンと一緒に」）。
+   ブラウザの確認（confirm）は小さく、だれに何が届くかが分からなかったので、画面の中の窓で中身とボタンを出す */
+function askModal(title,body,okLabel,onOk){
+  var m=modal('<h3>'+esc(title)+'</h3>'+body+'<div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" id="akn">やめる</button><button class="btn pri" id="aky">'+esc(okLabel)+'</button></div>');
+  m.querySelector('#akn').onclick=function(){m.remove();};
+  m.querySelector('#aky').onclick=function(){m.remove();onOk();};
+  m.querySelector('#aky').focus();return m;}
+function sendNote(){return '<ul class="muted" style="margin:10px 0 0;padding-left:20px">'
+  +'<li>保護者のお支払いページに届きます。</li>'
+  +(cfg().billMail?'<li>ご家庭に1通ずつ、お知らせのメールを送ります。</li>':'<li>お知らせのメールは送らない設定です。</li>')
+  +'<li>カードを登録したご家庭は、支払期日に自動で引き落とされます。</li>'
+  +'<li><b>送ったあとは金額を直せません。</b></li></ul>';}
 function modal(html){var m=document.createElement('div');m.className='modal-bg';m.innerHTML='<div class="modal" role="dialog" aria-modal="true">'+html+'</div>';
   document.body.appendChild(m);m.onclick=function(e){if(e.target===m)m.remove();};
   document.addEventListener('keydown',function k(e){if(e.key==='Escape'){m.remove();document.removeEventListener('keydown',k);}});return m;}
@@ -1313,11 +1332,12 @@ function invModal(mk,id){
       m.querySelector('#idue').onchange=function(){r.due=this.value;};
       var go=function(send){
         r.extras=r.extras.filter(function(x){return x.name&&(+x.price);});
-        invFix(r,before);
-        if(send){if(totalOf(r)<=0){alert('金額が0円の請求は送れません。');return;}if(!r.due){alert('支払期日を入れてください。');return;}
-          if(!confirm('この請求を保護者に送ります。'+(cfg().billMail?'お知らせのメールも送ります。':'')+'送ったあとは金額を直せません。よろしいですか？'))return;
-          r.status='送付済';r.issuedAt=r.issuedAt||today();r.sentAt=today();}
+        /* ★直した跡は、実際に保存するときに1回だけ残す（送る確かめで「やめる」を押して押し直すと、同じ跡が2つ入るため） */
+        var doIt=function(){invFix(r,before);if(send){r.status='送付済';r.issuedAt=r.issuedAt||today();r.sentAt=today();}
         saveInv(mk,id,r).then(function(){m.remove();toast(send?mailToast(1):'保存しました');render();if(send)mailLater();}).catch(function(e){alert(e.message);});};
+        if(!send){doIt();return;}
+        if(totalOf(r)<=0){alert('金額が0円の請求は送れません。');return;}if(!r.due){alert('支払期日を入れてください。');return;}
+        askModal('この請求書を送ってよいですか？','<p style="margin:0">'+esc(kidName(k))+'<span class="muted">（'+esc(k.name||'')+' 様）</span>　'+mLabel(mk)+'　<b class="num">'+yen(totalOf(r))+'</b>　支払期日 '+esc(md(r.due))+'</p>'+sendNote(),'保存して送る',doIt);};
       m.querySelector('#isave').onclick=function(){go(false);};
       m.querySelector('#isend').onclick=function(){go(true);};
       m.querySelector('#idelete').onclick=function(){if(!confirm('この請求を消しますか？'))return;saveInv(mk,id,null).then(function(){m.remove();toast('消しました');render();}).catch(function(e){alert(e.message);});};
