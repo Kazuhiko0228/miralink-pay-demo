@@ -1794,24 +1794,39 @@ function kidsHTML(){
   var its=cfg().items.filter(function(it){return it.every!=='once'&&it.every!=='use';});
   h+='<div class="card scroll"><table class="tbl"><thead><tr><th>お子さま</th><th>クラス</th><th>保護者</th><th class="hide-s">メール</th><th>毎月の集金</th><th></th></tr></thead><tbody>';
   list.forEach(function(k){var mine=its.filter(function(it){return itemFor(it,k);}),sum=mine.reduce(function(a,it){return a+(+it.price||0);},0);
-    h+='<tr><td><b>'+esc(kidName(k))+'</b>'+(k.temp?'<span class="src t">一時保育の子</span>':'')+'</td><td>'+esc(k.klass||'')+'</td><td>'+esc(k.name||'')+'</td><td class="hide-s">'+esc(k.email||'')+'</td>'
+    h+='<tr><td><b>'+esc(kidName(k))+'</b>'+(k.temp?'<span class="src t">一時保育の子</span>':'')+(k.childKana?'<div class="how">'+esc(k.childKana)+'</div>':'')+'</td><td>'+esc(k.klass||'')+'</td><td>'+esc(k.name||'')+(k.rel?'<span class="muted">（'+esc(k.rel)+'）</span>':'')+(k.nameKana?'<div class="how">'+esc(k.nameKana)+'</div>':'')+'</td><td class="hide-s">'+esc(k.email||'')+'</td>'
       +'<td><span class="num">'+yen(sum)+'</span><div class="how">'+esc(mine.map(function(it){return it.name;}).join('・')||'なし')+'</div></td><td class="r"><button class="btn sm" data-kedit="'+esc(k.id)+'">修正</button></td></tr>';});
   h+='</tbody></table></div>'
     +'<div class="card"><h3>保護者にお支払いページを案内する</h3><p class="muted">メールアドレスの入っているご家庭に、パスワードを決めるリンクを送ります（7日間有効）。決めたメールとパスワードで、お支払いページに入れます。</p>'
     +'<button class="btn" id="kInv">まだのご家庭に案内を送る</button><div id="kInvMsg" class="muted" style="margin-top:8px"></div></div>';
   return h;
 }
+/* クラスの選択肢：いま登録されている子のクラス（退園した子も含む）。今の値が一覧に無くても選んだ形で出す */
+function klassSelect(cur){
+  var L=[];contacts().forEach(function(c){var x=String((c&&c.klass)||'').trim();if(x&&L.indexOf(x)<0)L.push(x);});
+  if(cur&&L.indexOf(cur)<0)L.push(cur);L.sort(function(a,b){return a.localeCompare(b,'ja');});
+  return '<select id="kk" style="width:100%"><option value="">（クラスなし）</option>'+L.map(function(x){return '<option'+(x===cur?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'<option value="__new">＋ 新しいクラスを足す</option></select>';}
+var REL_LIST=['母','父','祖母','祖父','その他'];
+function relSelect(cur){var L=REL_LIST.slice();if(cur&&L.indexOf(cur)<0)L.push(cur);
+  return '<select id="kr" style="width:100%"><option value="">選んでください</option>'+L.map(function(x){return '<option'+(x===cur?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select>';}
 function kidModal(k){
   var isNew=!k;k=k||{};
-  var m=modal('<h3>'+(isNew?'園児を足す':'園児を直す')+'</h3><div class="grid2">'
+  var m=modal('<h3>'+(isNew?'園児を足す':'園児を修正')+'</h3><div class="grid2">'
+    /* 2026-12-22 安田さん「ふりがな・続柄が必要」「クラスはプルダウン」。保存の名前は本体と同じ（childKana・nameKana・rel） */
     +'<div><label for="kc">お子さまの名前</label><input id="kc" value="'+esc(k.child||'')+'" placeholder="山田 ゆい" style="width:100%"></div>'
-    +'<div><label for="kk">クラス</label><input id="kk" value="'+esc(k.klass||'')+'" placeholder="ひよこ" style="width:100%"></div>'
+    +'<div><label for="kck">お子さまのふりがな</label><input id="kck" value="'+esc(k.childKana||'')+'" placeholder="やまだ ゆい" style="width:100%"></div>'
+    +'<div><label for="kk">クラス</label>'+klassSelect(k.klass)+'<input id="kk2" placeholder="新しいクラスの名前（例：ひよこ組）" style="width:100%;margin-top:6px;display:none"></div><div></div>'
     +'<div><label for="kn">保護者の名前</label><input id="kn" value="'+esc(k.name||'')+'" placeholder="山田 花子" style="width:100%"></div>'
+    +'<div><label for="knk">保護者のふりがな</label><input id="knk" value="'+esc(k.nameKana||'')+'" placeholder="やまだ はなこ" style="width:100%"></div>'
+    +'<div><label for="kr">続柄（お子さまから見て）</label>'+relSelect(k.rel)+'</div>'
     +'<div><label for="ke">保護者のメール</label><input id="ke" type="email" value="'+esc(k.email||'')+'" style="width:100%"></div></div>'
     +'<label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="ktmp"'+(k.temp?' checked':'')+' style="min-height:0">一時保育の子（毎月の集金はかけず、使った日の分だけ請求します）</label>'
     +(cfg().items.length?'<div style="margin-top:12px;font-weight:700;font-size:13px">この子にかかる集金</div><div class="kpicks">'+cfg().items.filter(function(it){return it.every!=='use';}).map(function(it){return '<label class="kpick"><input type="checkbox" data-kit="'+esc(it.id)+'"'+(isNew?(Array.isArray(it.kids)?'':' checked'):(itemFor(it,k)?' checked':''))+'> '+esc(it.name)+' '+yen(it.price)+(it.every==='once'?'（'+(+String(it.month||'').slice(5,7))+'月だけ）':'')+'</label>';}).join('')+'</div>':'')
     +'<div class="row" style="margin-top:14px">'+(isNew?'':'<button class="btn" id="kw">退園にする</button>')+'<span class="sp"></span><button class="btn" id="kx">やめる</button><button class="btn pri" id="ks">保存</button></div>');
   m.querySelector('#kx').onclick=function(){m.remove();};
+  /* クラスは今あるクラスから選ぶ。無ければ「新しいクラスを足す」で書く */
+  var ksel=m.querySelector('#kk'),knew=m.querySelector('#kk2');
+  ksel.onchange=function(){knew.style.display=ksel.value==='__new'?'':'none';if(ksel.value==='__new')knew.focus();};
   function put(mut,after){
     var id=k.id;
     load().then(function(){var list=contacts().slice();
@@ -1831,11 +1846,13 @@ function kidModal(k){
       return changed?saveCfg(c):null;});
   }
   m.querySelector('#ks').onclick=function(){
-    var v={child:m.querySelector('#kc').value.trim(),klass:m.querySelector('#kk').value.trim(),name:m.querySelector('#kn').value.trim(),email:m.querySelector('#ke').value.trim()};
+    var kl=ksel.value==='__new'?knew.value.trim():ksel.value;
+    var v={child:m.querySelector('#kc').value.trim(),childKana:m.querySelector('#kck').value.trim(),klass:kl,name:m.querySelector('#kn').value.trim(),nameKana:m.querySelector('#knk').value.trim(),rel:m.querySelector('#kr').value,email:m.querySelector('#ke').value.trim()};
     if(!v.child||!v.name){alert('お子さまと保護者の名前を入れてください。');return;}
+    if(ksel.value==='__new'&&!kl){alert('新しいクラスの名前を入れてください。');return;}
     if(v.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)){alert('メールアドレスの形が正しくありません。');return;}
     var tmp=m.querySelector('#ktmp').checked;
-    put(function(x){x.child=v.child;x.klass=v.klass;x.name=v.name;x.email=v.email;if(tmp)x.temp=true;else delete x.temp;},putItems);};
+    put(function(x){x.child=v.child;x.childKana=v.childKana;x.klass=v.klass;x.name=v.name;x.nameKana=v.nameKana;x.rel=v.rel;x.email=v.email;if(tmp)x.temp=true;else delete x.temp;},putItems);};
   var w=m.querySelector('#kw');if(w)w.onclick=function(){if(!confirm(kidName(k)+' さんを退園にします。これまでの請求は残ります。よろしいですか？'))return;put(function(x){x.kind='withdrawn';});};
 }
 function wireKids(){
