@@ -66,15 +66,15 @@ ol li{margin:4px 0}
     <div class="pane"><div class="ph"><span class="dot" style="background:#5128C8"></span>園の画面（パソコン）<a href="school.html" target="_blank" rel="noopener">別のタブで開く</a></div>
       <iframe id="school" src="school.html" title="園の画面" allow="camera; fullscreen"></iframe></div>
     <div class="side">
-      <div class="famsw" role="group" aria-label="保護者の画面のご家庭"><button data-fam="1" class="on">山田さん（カード払い・2人）</button><button data-fam="5">高橋さん（カードが通らない）</button><button data-fam="4">鈴木さん（現金・振込）</button></div>
+      <div class="famsw" role="group" aria-label="保護者の画面のご家庭"><button data-fam="1" class="on">山田さん（カード払い・2人）</button><button data-fam="5">高橋さん（カードが通らない）</button><button data-fam="4">鈴木さん（現金・振込）</button><button data-fam="3">佐藤さん（銀行振込）</button><button data-fam="6">伊藤さん（口座振替）</button></div>
       <div class="phone"><iframe id="parent" src="parent.html?fam=1" title="保護者の画面"></iframe></div>
       <div class="card">
         <h2>試してほしい流れ</h2>
         <ol>
-          <li><span class="who s">園</span>「集金の種類」で、項目ごとの「対象の子」・振込先・請求書と領収書に載せる園の情報を見る</li>
+          <li><span class="who s">園</span>「請求項目」で、項目ごとの「対象の子」・振込先・請求書と領収書に載せる園の情報を見る</li>
           <li><span class="who s">園</span>「売上」の上に、今月の売上・入金済・未入金額。一覧で1人ずつ「発行」（未作成・未発行・発行済）と「支払い」（成功・失敗・未払いなど）。月の横に引落予定日</li>
           <li><span class="who s">園</span>「今月の請求書を作成する」→ 子どもごとの金額が入る。「明細」で確かめる（保護者にはまだ届かない）</li>
-          <li><span class="who s">園</span>追加の料金：延長保育（朝・夕方）、土曜保育、延長のおやつ、一時保育（中村こうくん）は先月の登降園から自動で入り、「明細」に「朝 1回・夕方 2回（30分ごと・1回 ¥200）」のように計算のもとが出る。「集金の種類」の「金額を変える」で「何月の請求から」を選べる（給食費は来月から ¥5,000 の例）</li>
+          <li><span class="who s">園</span>追加の料金：延長保育（朝・夕方）、土曜保育、延長のおやつ、一時保育（中村こうくん）は先月の登降園から自動で入り、「明細」に「朝 1回・夕方 2回（30分ごと・1回 ¥200）」のように計算のもとが出る。「請求項目」の「金額を変える」で「何月の請求から」を選べる（給食費は来月から ¥5,000 の例）</li>
           <li><span class="who s">園</span>「作成した請求書を発行する」→ 保護者のスマホに届く。支払い状況は「引落予定（カード）」「未入金（現金・振込）」など払い方つきで出る</li>
           <li><span class="who p">保護者</span>山田さん：「今月のご請求額」に2人分の内訳と「引落予定」。「請求書を発行」で請求書を出せる</li>
           <li><span class="who x">見本</span>下の「支払期日を迎えたことにする」を押す</li>
@@ -83,7 +83,7 @@ ol li{margin:4px 0}
           <li><span class="who p">保護者</span>上の「高橋さん」に切り替える → カードが通らず「引落不可」。下に振込先と「◯月◯日までにお振込みください」</li>
           <li><span class="who p">保護者</span>「鈴木さん」に切り替える → カードが無いご家庭は「お支払い待ち」と振込先・期日。「ご請求」の「◯月分をいまカードで払う」で、カードを登録しなくてもその月だけ払える</li>
           <li><span class="who s">園</span>「売上」の下の「入金の確認」→「お支払いのお願いを送る」で、期日を過ぎたご家庭を選んでメールを送る（名前と金額はメールに書かない・同じ月の分は同じご家庭に1日1通まで・送った回数が残る）</li>
-          <li><span class="who s">園</span>「集金の種類」で項目ごとに「利用料（無償化の対象）」「実費（対象外）」を選ぶ。「売上」の「提供証明書をまとめて印刷」で、1人1枚の領収証兼提供証明書が出る</li>
+          <li><span class="who s">園</span>「請求項目」で項目ごとに「利用料（無償化の対象）」「実費（対象外）」を選ぶ。「売上」の「提供証明書をまとめて印刷」で、1人1枚の領収証兼提供証明書が出る</li>
           <li><span class="who s">園</span>「年間のまとめ」→ 月ごとの売上額・入金済額・未入金額。年度／暦年の切り替え・「印刷・PDF」・「シート用に書き出す（CSV）」・「会計ソフト用（入金の仕訳 CSV）」</li>
           <li><span class="who s">園</span>「売上」の下の「入金の確認」→「見本の明細を入れる」で、銀行の明細からどのご家庭の入金かを当てる</li>
           <li><span class="who s">園</span>「登園・降園」で QR を読む（カメラの代わりのボタン）。お迎えが遅れた分は翌月の延長保育料に入る</li>
