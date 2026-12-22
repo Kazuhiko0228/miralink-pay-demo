@@ -12,7 +12,7 @@
 (function(){
   /* 画面は同じ住所の API を呼ぶ（/state など）。見本はそれを横取りする */
   var API='';
-  var KEY='mpay_demo_v8';
+  var KEY='mpay_demo_v9';
   try{sessionStorage.removeItem('mpay_api');}catch(e){}
   var who=window.MPAY_DEMO_WHO; /* 'school' か 'parent' */
   /* 玄関の端末：カメラの代わりに押せるボタン（ご家庭ごと） */
@@ -57,8 +57,8 @@
     sheet[pm+'-'+pad(sat)]={rows:{3:{att:'●',come:'08:30',leave:'12:30',leaveSrc:'QR'},6:{att:'●',come:'08:30',leave:'12:30',leaveSrc:'QR'}}};
     /* 子どもごとの割り当て（kids）：給食費は高橋はるとくん（お弁当）にかけない・英語教室は申し込んだ子だけ・クリスマス会はきりん組だけ */
     var settings={schoolAddress:'沖縄県那覇市ひまわり町1-2-3',schoolTel:'098-000-0000',invoiceRegNo:'',bankName:'みらい銀行',bankBranch:'ひまわり支店',bankType:'普通',bankNo:'1234567',bankHolder:'シャ)ヒマワリホイクエン',
-      shukin:{dueDay:27,bankShow:true,transferDays:7,items:[
-      {id:'a',name:'保育料',price:32000,every:'month',kubun:'riyo'},{id:'b',name:'給食費',price:5000,prices:[{from:'0000-00',price:4500},{from:nextMk(cur),price:5000}],every:'month',kids:['1','2','3','4','6'],kubun:'jippi'},
+      shukin:{dueDay:27,furikaeDay:26,bankShow:true,transferDays:7,items:[
+      {id:'a',name:'保育料',price:32000,every:'month',kubun:'riyo',forM:'next'},{id:'b',name:'給食費',price:5000,prices:[{from:'0000-00',price:4500},{from:nextMk(cur),price:5000}],every:'month',kids:['1','2','3','4','6'],kubun:'jippi'},
       {id:'c',name:'教材費',price:800,every:'month',kubun:'jippi'},{id:'e',name:'英語教室',price:2000,every:'month',kids:['3','6'],kubun:'jippi'},
       {id:'d',name:'クリスマス会',price:1500,every:'once',month:cur,kids:['5','6'],kubun:'jippi'},
       {id:'tmp',name:'一時保育',price:3000,every:'use',count:'mark',kubun:'riyo'},{id:'sat',name:'土曜保育',price:1000,every:'use',count:'sat',kubun:'riyo'},
@@ -121,7 +121,7 @@
     if(p==='/auth/login')return [200,{token:'demo',user:{id:1,name:'園長 さくら',role:'管理者'},tenant:{id:1,name:'ひまわり保育園',product:'pay'}}];
     if(p==='/state'&&method==='GET')return [200,{data:db.state}];
     if(p==='/state'&&method==='PUT'){var d=(body&&body.data)||{};Object.keys(d).forEach(function(k){db.state[k]=d[k];});save(db);return [200,{ok:true,skipped:[]}];}
-    if(p==='/tuition/status')return [200,{practice:false,account:{state:'有効',payouts:true},fee:{percent:0,yen:100}}];
+    if(p==='/tuition/status')return [200,{practice:false,account:{state:'有効',payouts:true},fee:{percent:0.9,yen:100,border:10000,stripe:3.6}}];
     if(p==='/tuition/payments'){var m=(qs.match(/month=([\d-]+)/)||[])[1];
       var cards=[];var seen={};db.state.contacts.forEach(function(c){var cc=db.cards[c.email];if(cc&&!seen[c.email]){seen[c.email]=1;cards.push({childIds:famOf(db,c.id),brand:cc.brand,last4:cc.last4});}});
       return [200,{payments:db.payments.filter(function(x){return !m||x.month===m;}),cards:cards}];}
@@ -197,7 +197,7 @@
     if(p==='/parent/state'){var o={};Object.keys(db.state.invoices||{}).forEach(function(m){fam.forEach(function(id){var r=db.state.invoices[m][id];
         if(r&&(r.status==='送付済'||r.status==='入金済')){(o[m]=o[m]||{})[id]=r;}});});
       /* 設定はサーバ（parent.js）と同じ線：振込先は bankShow で、カードの無いご家庭か引落不可があるときだけ・集金の設定そのものは渡さない */
-      var st=db.state.settings||{},ps={schoolName:'ひまわり保育園',schoolAddress:st.schoolAddress||'',schoolTel:st.schoolTel||'',invoiceRegNo:st.invoiceRegNo||'',shukin:{dueDay:(st.shukin||{}).dueDay||27,transferDays:(st.shukin||{}).transferDays||7}};var ngOpen=db.payments.some(function(x){return x.status==='失敗'&&x.childIds.some(function(c){var r=(db.state.invoices[x.month]||{})[c];return fam.indexOf(String(c))>-1&&r&&r.status==='送付済';});});
+      var st=db.state.settings||{},ps={schoolName:'ひまわり保育園',schoolAddress:st.schoolAddress||'',schoolTel:st.schoolTel||'',invoiceRegNo:st.invoiceRegNo||'',shukin:{dueDay:(st.shukin||{}).dueDay||27,transferDays:(st.shukin||{}).transferDays||7,furikaeDay:(st.shukin||{}).furikaeDay||0}};var ngOpen=db.payments.some(function(x){return x.status==='失敗'&&x.childIds.some(function(c){var r=(db.state.invoices[x.month]||{})[c];return fam.indexOf(String(c))>-1&&r&&r.status==='送付済';});});
       var way=wayOf(db,fam);
       if(st.shukin&&st.shukin.bankShow===true&&way!=='furikae'&&way!=='genkin'&&(!db.cards[email]||ngOpen||way==='furikomi'))['bankName','bankBranch','bankType','bankNo','bankHolder'].forEach(function(k){if(st[k])ps[k]=st[k];});
       return [200,{data:{contacts:db.state.contacts.filter(function(c){return fam.indexOf(String(c.id))>-1;}),invoices:o,settings:ps}}];}
@@ -568,8 +568,11 @@ function payWay(){var w=(S.tui&&S.tui.payWay)||'';if(w)return w;
 function cardWay(){var w=payWay();return !w||w==='card';}
 var WAY_NAME={card:'カード',furikomi:'銀行振込',furikae:'口座振替',genkin:'現金'};
 /* 請求書に出す文（2026-12-22 Remi さん「支払い方法で変わる請求書の文」。園の画面 school.html の wayText と同じ） */
+/* 口座振替の日（園が決めた日。無ければ期日）。school.html の furiDate と同じ */
+function furiDate(due){var fd=+shukin().furikaeDay||0,m=String(due||'').slice(0,7);
+  if(!fd||!/^\d{4}-\d{2}$/.test(m))return due;var last=new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate(),d=Math.min(fd,last);return m+'-'+(d<10?'0':'')+d;}
 function wayText(due){var w=payWay(),d=md(due),tui=S.tui||{};
-  if(w==='furikae')return d+'に、ご登録の口座から引き落とされます。';
+  if(w==='furikae')return md(furiDate(due))+'に、ご登録の口座から引き落とされます。';
   if(w==='genkin')return d+'までに、園にお持ちください。';
   if(w==='furikomi')return d+'までに、下の口座へお振り込みください。';
   if(tui.card||tui.familyCard)return d+'に、ご登録のカードから引き落とします。';
@@ -584,7 +587,7 @@ function pState(b){var r=b.r,p=payFor(b.mk,b.cid),tui=S.tui||{};
   if(r.past)return {k:'wait',t:partSum(r)?'一部お支払い済':'お支払い待ち',bank:true,until:r.due};
   /* ★口座振替のご家庭：期日に届け出の口座から引き落とす（園・代行会社が行う）。振込先は出さない */
   /* 期日を過ぎたものは、園が引き落としの結果を記録するまで「確認中」 */
-  if(payWay()==='furikae')return {k:'wait',t:String(r.due||'')<new Date(Date.now()+9*3600e3).toISOString().slice(0,10)?'口座振替（園で確認中）':'口座振替 '+md(r.due),furikae:true};
+  if(payWay()==='furikae'){var fdt=furiDate(r.due);return {k:'wait',t:String(fdt||'')<new Date(Date.now()+9*3600e3).toISOString().slice(0,10)?'口座振替（園で確認中）':'口座振替 '+md(fdt),furikae:true};}
   /* ★銀行振込のご家庭：カードを登録していても自動では落とさない。振込先を出す */
   if(payWay()==='furikomi')return {k:'wait',t:partSum(r)?'一部お支払い済':'お振込み待ち',bank:true,until:r.due};
   if(payWay()==='genkin')return {k:'wait',t:partSum(r)?'一部お支払い済':'お支払い待ち（現金）'};
