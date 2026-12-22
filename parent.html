@@ -558,6 +558,8 @@ function pState(b){var r=b.r,p=payFor(b.mk,b.cid),tui=S.tui||{};
   if(p&&p.status==='失敗'){var td=+shukin().transferDays||7,from=String(p.failedAt||p.updatedAt||p.at||'').slice(0,10)||new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
     return {k:'ng',t:'引落不可',bank:true,until:addDays(from,td)};}
   if(p&&p.status==='処理中')return {k:'wait',t:'引落中'};
+  /* ★園が過去の分として入れた請求（past）は自動で引き落とさない。「引落予定」と出さず、振込先と「いまカードで払う」を出す（2026-12-22） */
+  if(r.past)return {k:'wait',t:partSum(r)?'一部お支払い済':'お支払い待ち',bank:true,until:r.due};
   /* 期日を過ぎてから届いた・カードを登録した請求は、次の見回りで落ちる。過ぎた日付を「予定」と出さない */
   if(tui.card||tui.familyCard)return {k:'wait',t:'引落予定 '+(String(r.due||'')<new Date(Date.now()+9*3600e3).toISOString().slice(0,10)?'まもなく':md(r.due))};
   return {k:'wait',t:partSum(r)?'一部お支払い済':'お支払い待ち',bank:true,until:r.due};}

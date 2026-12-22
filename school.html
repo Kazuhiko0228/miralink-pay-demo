@@ -1016,7 +1016,8 @@ function qkUndo(){
 
 /* 集金（月ごと） */
 /* この月に請求を出す子。一時保育の子は、使った分があるとき（またはもう請求があるとき）だけ */
-function billKids(mk){return kids().filter(function(k){return !k.temp||invOf(mk,k.id)||newRow(mk,k).extras.length;});}
+/* ★退園した子も、その月に請求があれば出す（過去の分を登録したとき、一覧に出ないと直せない・2026-12-22） */
+function billKids(mk){return contacts().filter(function(k){if(!k)return false;if(k.kind!=='enrolled')return k.kind==='withdrawn'&&!!invOf(mk,k.id);return !k.temp||invOf(mk,k.id)||newRow(mk,k).extras.length;});}
 function billHTML(){
   var mk=S.month,list=billKids(mk),c=cfg();
   var groups={},order=[];
@@ -1037,6 +1038,7 @@ function billHTML(){
   h+='<div class="card"><div class="row"><button class="btn pri" id="mk"'+(nNone?'':' disabled')+'>'+(thisM?'今月':mLabel(mk))+'の請求書を作成する（'+nNone+'人）</button>'
     +'<button class="btn pri" id="sendAll"'+(nDraft?'':' disabled')+'>作成した請求書を発行する（'+nDraft+'件）</button><span class="sp"></span>'
     +(nIss?'<button class="btn" id="certAll">提供証明書をまとめて印刷（'+nIss+'件）</button>':'')
+    +(isMgr()?'<button class="btn" id="pastBtn">過去の請求・入金を登録</button>':'')
     +'<span class="muted">支払期日：毎月 '+c.dueDay+' 日</span></div>'
     +'<p class="muted" style="margin:8px 0 0">① 作成すると、子どもごとの金額が下の一覧に入ります。「明細」で確かめて直せます（保護者にはまだ届きません）。<br>② 「発行する」を押すと、保護者のお支払いページに届きます。'+(c.billMail?'ご家庭に1通ずつ、お知らせのメールも送ります。':'お知らせのメールは送らない設定です（「集金の種類」の下で変えられます）。')+'カードを登録したご家庭は '+md(dd)+' に自動で引き落とされます。</p></div>';
   h+=mailHTML(mk);
@@ -1066,10 +1068,12 @@ function dueOf(mk){var c=cfg(),last=new Date(Date.UTC(+mk.slice(0,4),+mk.slice(5
 function stInfo(mk,k){var r=invOf(mk,k.id),card=cardOf(k.id),p=payOf(mk,k.id),cd=card?'カード '+(card.brand||'')+' '+(card.last4||''):'';
   if(!r)return {t:'未作成',c:'未発行'};
   if(r.status==='未発行')return {t:'未発行',c:'未発行',sub:'作成ずみ・保護者にまだ届いていません'};
-  if(r.status==='入金済'){var m=r.payMethod||'';return m==='カード'?{t:'引落済（カード）',c:'入金済',sub:r.paidAt?md(r.paidAt):''}:{t:'入金済'+(m?'（'+m+'）':''),c:'入金済',sub:r.paidAt?md(r.paidAt):''};}
+  if(r.status==='入金済'){var m=r.payMethod||'',ps=r.past?'・過去の分':'';return m==='カード'?{t:'引落済（カード）',c:'入金済',sub:(r.paidAt?md(r.paidAt):'')+ps}:{t:'入金済'+(m?'（'+m+'）':''),c:'入金済',sub:(r.paidAt?md(r.paidAt):'')+ps};}
   if(p&&p.status==='失敗')return {t:'引落不可（カード）',c:'失敗',sub:'保護者に振込か払い直しをご案内中・自動の再引き落としはしません'};
   if(p&&p.status==='処理中')return {t:'引落中（カード）',c:'送付済',sub:cd};
   if(paidSum(r))return {t:'一部入金',c:'一部入金',sub:'残り '+yen(leftOf(r))};
+  /* 過去の分のまだの請求は、カードがあっても自動では落とさない（サーバの runTenant も past を飛ばす） */
+  if(r.past)return {t:'未入金（過去の分）',c:'送付済',sub:'期日 '+md(r.due||dueOf(mk))+'・自動の引き落としはしません'};
   if(card)return {t:'引落予定（カード）',c:'送付済',sub:((r.due||dueOf(mk))<today()?'まもなく':md(r.due||dueOf(mk)))+'・'+cd};
   return {t:'未入金（現金・振込）',c:'送付済',sub:'期日 '+md(r.due||dueOf(mk))};}
 
@@ -1248,6 +1252,7 @@ function wireBill(){
       toast(j.off?'お知らせメールは送らない設定です':j.queued?j.queued+'通を送っています':'送れるご家庭がありません（アカウントの案内が先です）');
       S.lastMail=j;mr.disabled=false;mailLater();
     }).catch(function(e){alert(e.message);mr.disabled=false;});};
+  var pb=$('#pastBtn');if(pb)pb.onclick=function(){pastModal();};
   var ca=$('#certAll');if(ca)ca.onclick=function(){certPrint(mk,billKids(mk).filter(function(k){var r=invOf(mk,k.id);return r&&r.status!=='未発行';}).map(function(k){return String(k.id);}));};
   document.querySelectorAll('[data-open]').forEach(function(x){x.onclick=function(){invModal(mk,x.getAttribute('data-open'));};});
   document.querySelectorAll('[data-paid]').forEach(function(x){x.onclick=function(){paidModal(mk,x.getAttribute('data-paid'));};});
@@ -1264,7 +1269,9 @@ function kidById(id){return contacts().filter(function(c){return String(c.id)===
 function invModal(mk,id){
   var k=kidById(id),r=JSON.parse(JSON.stringify(invOf(mk,id)||{})),edit=r.status==='未発行',p=payOf(mk,id),before=linesOf(r);
   r.extras=Array.isArray(r.extras)?r.extras:[];
-  var m=modal('<h3>'+esc(kidName(k))+'　'+mLabel(mk)+'のご請求</h3><div class="muted">'+esc(k.name||'')+' 様・<span class="pill p-'+esc(r.status)+'">'+esc(r.status)+'</span>'+(r.payMethod?'（'+esc(r.payMethod)+'）':'')+'</div><div id="ib"></div>');
+  var m=modal('<h3>'+esc(kidName(k))+'　'+mLabel(mk)+'のご請求</h3><div class="muted">'+esc(k.name||'')+' 様・<span class="pill p-'+esc(r.status)+'">'+esc(r.status)+'</span>'+(r.payMethod?'（'+esc(r.payMethod)+'）':'')+'</div>'
+    +(r.past?'<div class="note" style="margin-top:8px">過去の分として登録した請求です'+(r.pastBy||r.pastAt?'（'+esc(r.pastAt||'')+' '+esc(r.pastBy||'')+'）':'')+'。お知らせのメールは送っておらず、カードの自動引き落としもしません。</div>':'')
+    +'<div id="ib"></div>');
   function draw(){
     var h='<div class="scroll"><table class="tbl lines" style="margin-top:10px"><thead><tr><th>項目</th>'+(edit?'<th>区分</th>':'')+'<th class="r">単価</th><th class="r">数量</th><th class="r">金額</th>'+(edit?'<th></th>':'')+'</tr></thead><tbody>';
     r.extras.forEach(function(x,i){
@@ -1286,7 +1293,7 @@ function invModal(mk,id){
     h+='<div class="row" style="margin-top:14px">'
       +(edit?'<button class="btn" id="idelete">この請求を消す</button>':'')
       /* ★一部でも受け取った請求は、未発行に戻させない（受け取った記録が、保護者に見えない請求にぶら下がってしまう）。先に「取り消す」で入金の記録を外す */
-      +(r.status==='送付済'&&!paidSum(r)&&!(p&&(p.status==='処理中'||p.status==='支払済'))?'<button class="btn" id="iback">送付を取り消す</button>':'')
+      +(r.status==='送付済'&&!paidSum(r)&&!(p&&(p.status==='処理中'||p.status==='支払済'))?(r.past?'<button class="btn" id="ipdel">この登録を消す</button>':'<button class="btn" id="iback">送付を取り消す</button>'):'')
       +(!edit?'<button class="btn" id="icert">提供証明書</button>':'')
       +'<span class="sp"></span><button class="btn" id="iclose">閉じる</button>'
       +(edit?'<button class="btn" id="isave">保存</button><button class="btn pri" id="isend">保存して送る</button>':'')+'</div>';
@@ -1315,6 +1322,8 @@ function invModal(mk,id){
       m.querySelector('#isend').onclick=function(){go(true);};
       m.querySelector('#idelete').onclick=function(){if(!confirm('この請求を消しますか？'))return;saveInv(mk,id,null).then(function(){m.remove();toast('消しました');render();}).catch(function(e){alert(e.message);});};
     }
+    var pd=m.querySelector('#ipdel');if(pd)pd.onclick=function(){if(!confirm('過去の分として登録したこの請求を消します。保護者のページからも消えます。よろしいですか？'))return;
+      saveInv(mk,id,null).then(function(){m.remove();toast('消しました');render();}).catch(function(e){alert(e.message);});};
     var bk=m.querySelector('#iback');if(bk)bk.onclick=function(){
       if(!confirm('送付を取り消して「未発行」に戻します。保護者のページからも消えます。よろしいですか？'))return;
       r.status='未発行';r.sentAt='';saveInv(mk,id,r).then(function(){m.remove();toast('未発行に戻しました');render();}).catch(function(e){alert(e.message);});};
@@ -1349,6 +1358,158 @@ function paidModal(mk,id){
     saveInv(mk,id,x).then(function(){m.remove();toast('入金済みにしました');render();}).catch(function(e){alert(e.message);});};
 }
 
+/* ══ 過去の請求・入金の登録（2026-12-22 安田さん「過去の請求や支払いもシステムとして登録ができるように」）══
+   ・使い始める前の月の請求を、1件ずつ、または表（CSV・Excel からの貼り付け）からまとめて入れる
+   ・入れられるのは今月より前の月だけ。★もう請求がある月・お子さまは上書きしない（飛ばして知らせる）
+   ・★past の印を付ける。サーバは past の請求に発行のお知らせを送らず、期日が過ぎていても自動で引き落とさない
+     （カードを登録したご家庭の、前のしくみの時代の未納を黙って落とさないため）
+   ・入金済なら受け取り方と入金日、まだなら「未入金」で入れる（入金の確認・督促・年間のまとめ・提供証明書に入る） */
+var PAST_METH=['現金','振込','口座振替','その他'];
+function pastKids(){return contacts().filter(function(c){return c&&(c.kind==='enrolled'||c.kind==='withdrawn');});}
+function pastMonths(){var out=[],t=thisMonth();for(var i=1;i<=36;i++)out.push(addMonth(t,-i));return out;}
+function pastRow(mk,lines,due,paid,meth,date){
+  var d=due||dueOf(mk);
+  var r={plan:'',special:'',extras:lines,discount:0,discountNote:'',units:{plans:{},lunch:0,extended:0,material:0,admission:0},
+    due:d,status:paid?'入金済':'送付済',issuedAt:d,sentAt:'',paidAt:paid?(date||d):'',shukin:1,past:true,pastBy:whoName(),pastAt:today()};
+  if(paid)r.payMethod=PAST_METH.indexOf(meth)>-1?meth:'その他';
+  r.total=totalOf(r);return r;}
+/* list：[{mk,id,row}]。読み直してから、まだ請求の無いところにだけ入れる */
+function pastSave(list){
+  return load().then(function(){var all=invAll(),n=0,skip=[];
+    list.forEach(function(x){all[x.mk]=all[x.mk]&&typeof all[x.mk]==='object'?all[x.mk]:{};
+      if(all[x.mk][String(x.id)]){skip.push(x);return;}all[x.mk][String(x.id)]=x.row;n++;});
+    if(!n)return {n:0,skip:skip};
+    return save('invoices',all).then(function(){return {n:n,skip:skip};});});}
+function pastDone(m,res){
+  m.remove();render();
+  var t=res.n+'件を過去の分として登録しました';
+  if(res.skip.length)t+='（'+res.skip.length+'件はもう請求があったので入れていません）';
+  toast(t);if(res.skip.length)alert(t+'\n'+res.skip.map(function(x){return mLabel(x.mk)+' '+kidName(kidById(x.id));}).join('\n'));}
+function pastModal(){
+  var tab='one',P={mk:addMonth(thisMonth(),-1),id:'',lines:[{name:'保育料',price:'',kubun:''}],due:'',paid:'1',meth:'振込',date:''},B={text:'',rows:null};
+  var m=modal('<h3>過去の請求・入金を登録</h3>'
+    +'<p class="muted" style="margin-top:0">Miralink Pay を使う前の月の請求を入れておくと、年間のまとめ・提供証明書・入金の確認に入ります。保護者のお支払いページにも出ますが、<b>お知らせのメールは送らず、カードの自動引き落としもしません</b>。</p>'
+    +'<div class="row"><button class="btn sm" data-tab="one">1件ずつ</button><button class="btn sm" data-tab="many">表からまとめて</button></div><div id="pb" style="margin-top:10px"></div>');
+  function draw(){
+    m.querySelectorAll('[data-tab]').forEach(function(b){b.className='btn sm'+(b.getAttribute('data-tab')===tab?' pri':'');});
+    m.querySelector('#pb').innerHTML=tab==='one'?oneHTML():manyHTML();
+    if(tab==='one')wireOne();else wireMany();}
+  m.querySelectorAll('[data-tab]').forEach(function(b){b.onclick=function(){tab=b.getAttribute('data-tab');draw();};});
+
+  /* ── 1件ずつ ── */
+  function oneHTML(){
+    var ks=pastKids(),has=P.id&&invOf(P.mk,P.id),tot=P.lines.reduce(function(a,x){return a+(Math.round(+x.price)||0);},0);
+    var h='<div class="grid2"><div><label for="pmk">月</label><select id="pmk" style="width:100%">'+pastMonths().map(function(x){return '<option value="'+x+'"'+(x===P.mk?' selected':'')+'>'+mLabel(x)+'</option>';}).join('')+'</select></div>'
+      +'<div><label for="pid">お子さま</label><select id="pid" style="width:100%"><option value="">選んでください</option>'+ks.map(function(k){return '<option value="'+esc(k.id)+'"'+(String(k.id)===String(P.id)?' selected':'')+'>'+esc(kidName(k))+(k.kind==='withdrawn'?'（退園）':'')+'</option>';}).join('')+'</select></div></div>';
+    if(has)h+='<div class="note" style="margin-top:8px">'+mLabel(P.mk)+'の'+esc(kidName(kidById(P.id)))+' さんの請求はもうあります。直すときは集金の一覧の「明細」から直してください。</div>';
+    h+='<div class="scroll"><table class="tbl lines" style="margin-top:10px"><thead><tr><th>項目</th><th>区分</th><th class="r">金額</th><th></th></tr></thead><tbody>';
+    P.lines.forEach(function(x,i){h+='<tr><td><input data-l="name" data-i="'+i+'" value="'+esc(x.name)+'" aria-label="項目" style="width:100%"></td><td>'+kbSelect('data-l="kubun" data-i="'+i+'" style="width:auto"',x.kubun,1)+'</td>'
+      +'<td class="r"><input data-l="price" data-i="'+i+'" type="number" value="'+esc(x.price)+'" aria-label="金額" style="width:110px"></td><td>'+(P.lines.length>1?'<button class="btn sm" data-ld="'+i+'" aria-label="この行を消す">×</button>':'')+'</td></tr>';});
+    h+='<tr><td colspan="2" class="r"><b>合計</b></td><td class="r num"><b>'+yen(tot)+'</b></td><td></td></tr></tbody></table></div>'
+      +'<button class="btn sm" id="pla" style="margin-top:6px">＋ 行を足す</button>'
+      +'<div class="grid2" style="margin-top:8px"><div><label for="pdue">支払期日</label><input id="pdue" type="date" value="'+esc(P.due||dueOf(P.mk))+'" style="width:100%"></div>'
+      +'<div><label for="pst">お支払い</label><select id="pst" style="width:100%"><option value="1"'+(P.paid==='1'?' selected':'')+'>入金済</option><option value=""'+(P.paid?'':' selected')+'>未入金（まだ受け取っていない）</option></select></div>'
+      +(P.paid?'<div><label for="pme">受け取り方</label><select id="pme" style="width:100%">'+PAST_METH.map(function(x){return '<option'+(x===P.meth?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div>'
+        +'<div><label for="pdt">入金日</label><input id="pdt" type="date" value="'+esc(P.date||P.due||dueOf(P.mk))+'" style="width:100%"></div>':'')+'</div>'
+      +(P.paid?'':'<p class="muted">未入金で入れると、入金の確認の一覧と督促の対象に入ります。保護者のお支払いページには振込先と「いまカードで払う」が出ます。</p>')
+      +'<div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" id="px">やめる</button><button class="btn pri" id="pok"'+(has?' disabled':'')+'>登録する</button></div>';
+    return h;}
+  function wireOne(){
+    var q=function(s){return m.querySelector(s);};
+    q('#pmk').onchange=function(){P.mk=this.value;P.due='';P.date='';draw();};
+    q('#pid').onchange=function(){P.id=this.value;draw();};
+    m.querySelectorAll('[data-l]').forEach(function(inp){inp.onchange=function(){var i=+inp.getAttribute('data-i'),f=inp.getAttribute('data-l');P.lines[i][f]=inp.value;if(f==='price')draw();};});
+    m.querySelectorAll('[data-ld]').forEach(function(b){b.onclick=function(){P.lines.splice(+b.getAttribute('data-ld'),1);draw();};});
+    q('#pla').onclick=function(){P.lines.push({name:'',price:'',kubun:''});draw();};
+    q('#pdue').onchange=function(){P.due=this.value;};
+    q('#pst').onchange=function(){P.paid=this.value;draw();};
+    if(q('#pme'))q('#pme').onchange=function(){P.meth=this.value;};
+    if(q('#pdt'))q('#pdt').onchange=function(){P.date=this.value;};
+    q('#px').onclick=function(){m.remove();};
+    q('#pok').onclick=function(){
+      if(!P.id){alert('お子さまを選んでください。');return;}
+      var L=P.lines.map(function(x){var o={name:String(x.name||'').trim(),qty:1,price:Math.round(+x.price||0)};if(x.kubun)o.kubun=x.kubun;return o;}).filter(function(x){return x.name&&x.price;});
+      if(!L.length){alert('項目と金額を入れてください。');return;}
+      var due=q('#pdue').value||dueOf(P.mk),row=pastRow(P.mk,L,due,!!P.paid,P.meth,q('#pdt')?q('#pdt').value:'');
+      if(row.total<=0){alert('合計が0円以下の請求は登録できません。');return;}
+      var b=this;b.disabled=true;
+      pastSave([{mk:P.mk,id:P.id,row:row}]).then(function(res){pastDone(m,res);}).catch(function(e){alert(e.message);b.disabled=false;});};
+  }
+
+  /* ── 表からまとめて ── 1行に1項目。同じ月・同じお子さまの行は1枚の請求にまとめる。入金日が空なら未入金 */
+  function manyHTML(){
+    var h='<p class="muted" style="margin-top:0">次の列の表を、CSV ファイルで選ぶか、Excel やスプレッドシートからコピーして貼り付けてください。1行に1項目です。同じ月・同じお子さまの行は1枚の請求にまとめます。<b>入金日が空の行は未入金</b>として入れます。</p>'
+      +'<pre class="tmlog" style="white-space:pre-wrap;font-size:12px;margin:0">月,お子さま,項目,区分,金額,入金日,受け取り方\n2026-04,みらい はると,保育料,利用料,28000,2026-04-25,振込\n2026-04,みらい はると,給食費,実費,4500,2026-04-25,振込\n2026-05,みらい はると,保育料,利用料,28000,,</pre>'
+      +'<p class="muted" style="margin:6px 0">区分は「利用料」「実費」か空。受け取り方は「現金」「振込」「口座振替」「その他」。お子さまは「園児と家族」の名前（ふりがなでも可）で探します。</p>'
+      +'<div class="row"><input type="file" id="pf" accept=".csv,.txt,text/csv"></div>'
+      +'<textarea id="pt" rows="5" style="width:100%;margin-top:6px" placeholder="ここに貼り付け">'+esc(B.text)+'</textarea>'
+      +'<div class="row" style="margin-top:6px"><button class="btn" id="prd">読み込む</button></div>';
+    if(B.rows){var okN=B.rows.filter(function(x){return !x.err;}).length;
+      h+='<div class="scroll" style="margin-top:10px;max-height:300px"><table class="tbl"><thead><tr><th>月</th><th>お子さま</th><th>内容</th><th class="r">合計</th><th>お支払い</th><th></th></tr></thead><tbody>'
+        +B.rows.map(function(x){return '<tr><td>'+esc(x.mk?mLabel(x.mk):x.rawMk)+'</td><td>'+esc(x.name)+'</td><td class="how">'+esc(x.lines.map(function(l){return l.name+' '+yen(l.price);}).join('・'))+'</td><td class="r num">'+yen(x.total)+'</td>'
+          +'<td>'+(x.paid?'入金済（'+esc(x.meth)+'）<div class="how">'+esc(md(x.date))+'</div>':'未入金')+'</td><td>'+(x.err?'<span class="pill p-失敗">入れません</span><div class="how">'+esc(x.err)+'</div>':'<span class="pill p-入金済">OK</span>')+'</td></tr>';}).join('')
+        +'</tbody></table></div>'
+        +'<div class="row" style="margin-top:10px"><span class="muted">'+B.rows.length+'件のうち、入れられるのは '+okN+' 件</span><span class="sp"></span><button class="btn" id="px">やめる</button><button class="btn pri" id="pok"'+(okN?'':' disabled')+'>'+okN+'件を登録する</button></div>';}
+    else h+='<div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" id="px">やめる</button></div>';
+    return h;}
+  function wireMany(){
+    var q=function(s){return m.querySelector(s);};
+    q('#pt').onchange=function(){B.text=this.value;};
+    q('#pf').onchange=function(){var f=this.files&&this.files[0];if(!f)return;var fr=new FileReader();
+      fr.onload=function(){B.text=bankDecode(fr.result);B.rows=pastParse(B.text);draw();};fr.onerror=function(){alert('ファイルを読めませんでした。');};fr.readAsArrayBuffer(f);};
+    q('#prd').onclick=function(){B.text=q('#pt').value;B.rows=pastParse(B.text);if(!B.rows.length)alert('読める行がありませんでした。列の並びを見本と見比べてください。');draw();};
+    q('#px').onclick=function(){m.remove();};
+    var ok=q('#pok');if(ok)ok.onclick=function(){var L=B.rows.filter(function(x){return !x.err;});
+      if(!confirm(L.length+'件を過去の分として登録します。お知らせのメールは送らず、自動の引き落としもしません。よろしいですか？'))return;
+      ok.disabled=true;
+      pastSave(L.map(function(x){return {mk:x.mk,id:x.id,row:pastRow(x.mk,x.lines,'',x.paid,x.meth,x.date)};})).then(function(res){pastDone(m,res);}).catch(function(e){alert(e.message);ok.disabled=false;});};
+  }
+  draw();
+}
+/* 表を読む。見出しの行があれば列を言葉で探し、無ければ 月・お子さま・項目・区分・金額・入金日・受け取り方 の順とみなす */
+function pastNorm(s){s=String(s||'');if(s.normalize)s=s.normalize('NFKC');return s.replace(/[\s　]/g,'');}
+function pastMonth(v){v=pastNorm(v);var x=v.match(/^(\d{4})\D{1,2}(\d{1,2})/)||v.match(/^(\d{4})(\d{2})$/);if(!x)return '';var mo=+x[2];return mo>=1&&mo<=12?x[1]+'-'+pad(mo):'';}
+function pastMeth(v){v=pastNorm(v);if(!v)return 'その他';if(PAST_METH.indexOf(v)>-1)return v;if(/口座|引落|振替/.test(v))return '口座振替';if(/振込|振り込/.test(v))return '振込';if(/現金/.test(v))return '現金';return 'その他';}
+/* ★Excel・スプレッドシートから貼った表はタブ区切り。タブがあればタブだけで切る（「28,000」のカンマで列がずれたため・2026-12-22 見本で確認） */
+function pastRows(text){text=String(text||'');
+  if(text.indexOf('\t')<0)return csvRows(text);
+  return text.split(/\r?\n/).map(function(l){return l.split('\t').map(function(c){return c.replace(/^"(.*)"$/,'$1').replace(/""/g,'"');});});}
+function pastParse(text){
+  var R=pastRows(text).filter(function(r){return r.some(function(c){return pastNorm(c);});}),col={mk:0,kid:1,name:2,kb:3,amt:4,date:5,meth:6},start=0,i;
+  for(i=0;i<Math.min(R.length,5);i++){var hm={};
+    R[i].forEach(function(x,j){x=pastNorm(x);
+      if(hm.date==null&&/入金日|支払日|受取日|受け取り日/.test(x))hm.date=j;
+      else if(hm.meth==null&&/受け取り方|受取方法|支払方法|方法/.test(x))hm.meth=j;
+      else if(hm.mk==null&&/^(年月|月|対象月|請求月|月分)$/.test(x))hm.mk=j;
+      else if(hm.kid==null&&/お子|園児|名前|氏名/.test(x))hm.kid=j;
+      else if(hm.name==null&&/項目|内容|名目|品目/.test(x))hm.name=j;
+      else if(hm.kb==null&&/区分/.test(x))hm.kb=j;
+      else if(hm.amt==null&&/金額|請求額|額/.test(x))hm.amt=j;});
+    if(hm.mk!=null&&hm.kid!=null&&hm.amt!=null){col={mk:hm.mk,kid:hm.kid,name:hm.name,kb:hm.kb,amt:hm.amt,date:hm.date,meth:hm.meth};start=i+1;break;}}
+  var ks=pastKids(),g={},order=[],t=thisMonth();
+  var at=function(r,k){return col[k]==null?'':String(r[col[k]]==null?'':r[col[k]]).trim();};
+  R.slice(start).forEach(function(r){
+    var rawMk=at(r,'mk'),mk=pastMonth(rawMk),kn=pastNorm(at(r,'kid')),amtS=pastNorm(at(r,'amt')).replace(/[,¥￥円]/g,''),amt=/^-?\d+$/.test(amtS)?+amtS:NaN;
+    var hit=kn?ks.filter(function(k){return pastNorm(kidName(k))===kn||(k.childKana&&pastNorm(k.childKana)===kn);}):[];
+    var key=(mk||rawMk)+'|'+(hit.length===1?hit[0].id:'?'+kn),x=g[key];
+    if(!x){x=g[key]={mk:mk,rawMk:rawMk,name:at(r,'kid'),id:hit.length===1?String(hit[0].id):'',lines:[],total:0,paid:false,meth:'',date:'',err:'',dates:[]};order.push(key);
+      if(!mk)x.err='月が読めません（例：2026-04）';
+      else if(mk>=t)x.err='今月より前の月だけ登録できます';
+      else if(!kn)x.err='お子さまの名前がありません';
+      else if(!hit.length)x.err='「園児と家族」に見つかりません';
+      else if(hit.length>1)x.err='同じ名前のお子さまが'+hit.length+'人います（1件ずつの登録で選んでください）';
+      else if(invOf(mk,hit[0].id))x.err='この月はもう請求があります';}
+    if(!isFinite(amt)||!amt){x.err=x.err||'金額が読めない行があります';return;}
+    var kbv=pastNorm(at(r,'kb')),l={name:at(r,'name')||'保育料',qty:1,price:amt};
+    if(/利用料|riyo/i.test(kbv))l.kubun='riyo';else if(/実費|jippi/i.test(kbv))l.kubun='jippi';
+    x.lines.push(l);x.total+=amt;
+    var d=at(r,'date'),dd=d?bankDate(d):'';x.dates.push(dd);
+    if(dd){if(!/^\d{4}-\d{2}-\d{2}$/.test(dd))x.err=x.err||'入金日が読めません（例：2026-04-25）';x.paid=true;x.date=x.date||dd;x.meth=x.meth||pastMeth(at(r,'meth'));}});
+  return order.map(function(k){var x=g[k];
+    if(!x.err&&x.dates.some(function(d){return !d;})&&x.dates.some(function(d){return d;}))x.err='同じ請求の中で、入金日のある行と無い行がまざっています';
+    if(!x.err&&x.total<=0)x.err='合計が0円以下です';
+    return x;});
+}
 /* ══ 入金の確認（2026-12-18 安田さん「支払いがしっかりとされているかを確認、一人ずつ選んで振り込みなどがあったら支払い完了とする」
    「銀行の明細をファイルで入れ込んだらSIが仕分けをしてくれて該当の人を支払済にする」→「両方作って」）══════════
    ・まだのご請求を、ご家庭ごと・月をまたいで1つの一覧に出す
